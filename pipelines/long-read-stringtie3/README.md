@@ -31,11 +31,14 @@ pinned `fastq-dl` tool to resolve and download the accession, preferring ENA
 over HTTPS with three attempts and ENA checksum validation. `run_id` must be an
 ENA/SRA run accession (`ERR`, `SRR`, or `DRR`) for remote inputs, and exactly
 one FASTQ per run is required. The URI is retained in the archived manifest as
-provenance. The workflow fetches one genome per species/assembly using
-`bin/fetch_genome.py`: it prefers the latest available Ensembl Organisms
-release, falls back to NCBI Datasets, and
-normalizes FASTA headers using the selected source's rules before indexing.
-The NCBI assembly report is retained beside the fetched FASTA as provenance.
+provenance. The workflow accepts both GenBank `GCA_...` and RefSeq `GCF_...` assembly
+accessions. For GCA, `bin/fetch_genome.py` prefers the latest available Ensembl
+Organisms release and falls back to NCBI Datasets. For GCF, it downloads the
+exact RefSeq accession from NCBI Datasets, preserving the requested reference
+rather than silently substituting its paired GCA assembly. FASTA headers are
+normalized before indexing, and the NCBI assembly report is retained beside
+the fetched FASTA as provenance. Reference cache directories and FASTA names
+retain the original GCA or GCF accession.
 
 A FASTQ column identifies one input file per run. For multiple lanes from one
 biological sample, supply one row per run and use `sample_id` as the shared

@@ -22,7 +22,7 @@ NCBI:
         other sequences    -> GenBank accession
 
 Final output:
-    GCA_XXXXXXXXXvN.fa
+    GCA_XXXXXXXXXvN.fa or GCF_XXXXXXXXXvN.fa
 
 Requirements:
     Python 3.10 or later (standard library only)
@@ -300,18 +300,18 @@ def download_from_ensembl(
 # NCBI assembly report
 # ============================================================
 
-def ncbi_assembly_base(gca: str) -> str:
-    """Construct NCBI FTP parent directory."""
+def ncbi_assembly_base(accession: str) -> str:
+    """Construct NCBI FTP parent directory for a GCA or GCF accession."""
 
-    match = re.fullmatch(r"GCA_(\d{9})\.(\d+)", gca)
+    match = re.fullmatch(r"(GCA|GCF)_(\d{9})\.(\d+)", accession)
 
     if not match:
-        raise ValueError(f"Invalid GCA accession: {gca}")
+        raise ValueError(f"Invalid assembly accession: {accession}")
 
-    number = match.group(1)
+    prefix, number, _version = match.groups()
 
     return (
-        f"{NCBI_FTP}/GCA/"
+        f"{NCBI_FTP}/{prefix}/"
         f"{number[:3]}/"
         f"{number[3:6]}/"
         f"{number[6:9]}"
@@ -319,25 +319,25 @@ def ncbi_assembly_base(gca: str) -> str:
 
 
 def download_ncbi_assembly_report(
-    gca: str,
+    accession: str,
     dest_folder: str | Path = ".",
 ) -> Path:
-    """Download NCBI assembly report."""
+    """Download the NCBI assembly report for a GCA or GCF accession."""
 
     dest_folder = Path(dest_folder)
     dest_folder.mkdir(parents=True, exist_ok=True)
 
-    base = ncbi_assembly_base(gca)
+    base = ncbi_assembly_base(accession)
 
     with get_with_retries(base) as response:
         html = response.read().decode("utf-8", "replace")
 
-    pattern = rf'({re.escape(gca)}_[^"/<>\s?]+)'
+    pattern = rf'({re.escape(accession)}_[^"/<>\s?]+)'
     matches = re.findall(pattern, html)
 
     if not matches:
         raise RuntimeError(
-            f"Assembly directory not found for {gca}"
+            f"Assembly directory not found for {accession}"
         )
 
     assembly_dir = matches[0]
@@ -413,18 +413,18 @@ def download_and_extract(
 
 
 def download_from_ncbi(
-    gca: str,
+    accession: str,
     output_dir: Path,
 ) -> Path:
-    """Download genomic FASTA using NCBI Datasets API."""
+    """Download the exact GCA or GCF genomic FASTA using NCBI Datasets."""
 
     ncbi_url = (
-        f"{NCBI_BASE}/{gca}/download"
+        f"{NCBI_BASE}/{accession}/download"
         "?include_annotation_type=GENOME_FASTA"
         "&hydrated=FULLY_HYDRATED"
     )
 
-    LOG.info("Downloading genome from NCBI: %s", gca)
+    LOG.info("Downloading genome from NCBI: %s", accession)
 
     return download_and_extract(
         ncbi_url,
@@ -592,72 +592,36 @@ def process_fasta_headers(
 # ============================================================
 
 def fetch_genome(
-    gca: str,
+    accession: str,
     output_dir: str | Path,
 ) -> Path:
-    """
-    Fetch genome from Ensembl or NCBI.
+    """Fetch an exact GCA or GCF assembly and standardize FASTA headers."""
 
-    Always download NCBI assembly report.
-    Always produce cleaned FASTA.
-
-    Final:
-        GCA_XXXXXXXXXvN.fa
-    """
+    if not re.fullmatch(r"GC[AF]_\d{9}\.\d+", accession):
+        raise ValueError(f"Invalid assembly accession: {accession}")
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    accession_filename = accession.replace(".", "v")
+    final_fasta = output_dir / f"{accession_filename}.fa"
 
-    gca_filename = gca.replace(".", "v")
-
-    final_fasta = output_dir / f"{gca_filename}.fa"
-
-    # Reuse existing nonempty final genome.
     if final_fasta.exists() and final_fasta.stat().st_size > 0:
         LOG.info("Using existing genome: %s", final_fasta)
         return final_fasta
 
-    # --------------------------------------------------------
-    # Step 1: Download assembly report (always)
-    # --------------------------------------------------------
+    assembly_report = download_ncbi_assembly_report(accession, output_dir)
 
-    assembly_report = download_ncbi_assembly_report(
-        gca,
-        output_dir,
-    )
-
-    # --------------------------------------------------------
-    # Step 2: Try Ensembl first
-    # --------------------------------------------------------
-
-    raw_fasta = download_from_ensembl(
-        gca,
-        output_dir,
-    )
+    # Ensembl Organisms indexes assemblies under GCA accessions. For GCF,
+    # fetch directly from NCBI so the RefSeq assembly is preserved exactly.
+    raw_fasta = download_from_ensembl(accession, output_dir) if accession.startswith("GCA_") else None
 
     if raw_fasta is not None:
         source = "ensembl"
         mapping = None
-
     else:
-        # ----------------------------------------------------
-        # Step 3: NCBI fallback
-        # ----------------------------------------------------
-
         source = "ncbi"
-
-        raw_fasta = download_from_ncbi(
-            gca,
-            output_dir,
-        )
-
-        mapping = parse_assembly_report(
-            assembly_report
-        )
-
-    # --------------------------------------------------------
-    # Step 4: Process headers
-    # --------------------------------------------------------
+        raw_fasta = download_from_ncbi(accession, output_dir)
+        mapping = parse_assembly_report(assembly_report)
 
     process_fasta_headers(
         input_fasta=raw_fasta,
@@ -666,19 +630,10 @@ def fetch_genome(
         mapping=mapping,
     )
 
-    # --------------------------------------------------------
-    # Step 5: Remove raw FASTA after successful processing
-    # --------------------------------------------------------
-
     if raw_fasta != final_fasta:
         raw_fasta.unlink(missing_ok=True)
 
-    LOG.info(
-        "Final genome: %s (%s)",
-        final_fasta,
-        source,
-    )
-
+    LOG.info("Final genome: %s (%s)", final_fasta, source)
     return final_fasta
 
 
@@ -698,13 +653,15 @@ def main():
     parser.add_argument(
         "--version",
         action="version",
-        version="fetch_genome.py 2.2.0",
+        version="fetch_genome.py 2.3.0",
     )
 
     parser.add_argument(
+        "--assembly-accession",
         "--gca",
+        dest="assembly_accession",
         required=True,
-        help="Genome assembly accession, e.g. GCA_027574665.1",
+        help="Genome assembly accession, e.g. GCA_027574665.1 or GCF_000001405.40",
     )
 
     parser.add_argument(
@@ -722,7 +679,7 @@ def main():
 
     try:
         fasta = fetch_genome(
-            gca=args.gca,
+            accession=args.assembly_accession,
             output_dir=args.output_dir,
         )
 

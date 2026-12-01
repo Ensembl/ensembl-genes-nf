@@ -72,7 +72,7 @@ process FETCH_GENOME {
 
     script:
     """
-    python3 fetch_genome.py --gca '${assembly_accession}' --output_dir .
+    python3 fetch_genome.py --assembly-accession '${assembly_accession}' --output_dir .
     printf 'reference-cache-v1\\n' > reference_cache.version
     printf 'fetch_genome.py: %s\\n' "\$(python3 fetch_genome.py --version)" > fetch_genome.versions.yml
     """
@@ -400,8 +400,8 @@ workflow {
                     def run_id = safe_id(row.run_id, 'run_id', row_number)
                     if (!run_ids.add(run_id)) error "merge manifest contains duplicate run_id '${run_id}'"
                     def assembly_accession = (row.assembly_accession ?: '').toString().trim()
-                    if (!(assembly_accession ==~ /GCA_\d{9}\.\d+/))
-                        error "merge manifest row ${row_number}: assembly_accession must be a GCA accession"
+                    if (!(assembly_accession ==~ /GC[AF]_\d{9}\.\d+/))
+                        error "merge manifest row ${row_number}: assembly_accession must be a GCA or GCF accession"
                     def assembly_key = "${species_id}::${assembly_id}"
                     if (assembly_accessions.containsKey(assembly_key) && assembly_accessions[assembly_key] != assembly_accession)
                         error "merge manifest rows for ${assembly_key} use different assembly_accessions"
@@ -462,8 +462,8 @@ workflow {
                 if (reads instanceof CharSequence && !(run_id ==~ /(?:ERR|SRR|DRR)\d+/))
                     error "manifest row ${row_number}: remote FASTQ acquisition requires an ENA/SRA run accession in run_id"
                 def assembly_accession = (row.assembly_accession ?: '').toString().trim()
-                if (!(assembly_accession ==~ /GCA_\d{9}\.\d+/))
-                    error "manifest row ${row_number}: assembly_accession must be a GCA accession such as GCA_000001405.29"
+                if (!(assembly_accession ==~ /GC[AF]_\d{9}\.\d+/))
+                    error "manifest row ${row_number}: assembly_accession must be a GCA or GCF accession such as GCA_000001405.29 or GCF_000001405.40"
                 def assembly_key = "${species_id}::${assembly_id}"
                 if (assembly_accessions.containsKey(assembly_key) && assembly_accessions[assembly_key] != assembly_accession)
                     error "manifest rows for ${assembly_key} must use the same assembly_accession"
