@@ -37,6 +37,7 @@ TRACK_TYPES = {
     "coverage_forward",
     "coverage_reverse",
     "splice_junction",
+    "gene_model",
 }
 
 
@@ -246,11 +247,14 @@ def build_plan(
                 raise ValueError(f"source lacks a complete forward/reverse coverage pair: {member['source_id']}")
             if "splice_junction" in selected and "splice_junction" not in source_tracks:
                 raise ValueError(f"source lacks a splice-junction track: {member['source_id']}")
+            if "gene_model" in selected and "gene_model" not in source_tracks:
+                raise ValueError(f"source lacks a gene-model track: {member['source_id']}")
             selected_rows.extend(
                 track
                 for track_type, track in source_tracks.items()
                 if (track_type.startswith("coverage_") and "coverage" in selected)
                 or (track_type == "splice_junction" and "splice_junction" in selected)
+                or (track_type == "gene_model" and "gene_model" in selected)
             )
 
         coverage_signatures = {
@@ -307,14 +311,14 @@ def main() -> None:
     parser.add_argument("--track-manifest", type=Path, required=True)
     parser.add_argument("--aggregation-manifest", type=Path, required=True)
     parser.add_argument("--manifest-base-dir", type=Path, required=True)
-    parser.add_argument("--track-types", choices=["all", "coverage", "splice_junction"], default="all")
+    parser.add_argument("--track-types", choices=["all", "coverage", "splice_junction", "gene_model"], default="all")
     parser.add_argument("--allow-opaque-normalization", action="store_true")
     parser.add_argument("--output-plan", type=Path, required=True)
     parser.add_argument("--output-metadata", type=Path, required=True)
     parser.add_argument("--output-validation", type=Path, required=True)
     args = parser.parse_args()
 
-    selected = {"coverage", "splice_junction"} if args.track_types == "all" else {args.track_types}
+    selected = {"coverage", "splice_junction", "gene_model"} if args.track_types == "all" else {args.track_types}
     plan, metadata, assemblies = build_plan(
         read_tsv(args.track_manifest),
         read_tsv(args.aggregation_manifest),

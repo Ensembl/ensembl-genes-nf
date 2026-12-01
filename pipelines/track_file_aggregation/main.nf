@@ -4,6 +4,7 @@ include { validateParameters } from 'plugin/nf-schema'
 include { PLAN_AGGREGATES } from './subworkflows/plan_aggregates.nf'
 include { AGGREGATE_COVERAGE_TRACKS } from './subworkflows/coverage.nf'
 include { AGGREGATE_SPLICE_TRACKS } from './subworkflows/splice.nf'
+include { AGGREGATE_GENE_MODELS } from './subworkflows/gene_models.nf'
 include { WRITE_AGGREGATION_REPORTS } from './subworkflows/reporting.nf'
 
 workflow {
@@ -43,9 +44,16 @@ workflow {
         file("${projectDir}/bin/aggregate_splice_junctions.py", checkIfExists: true),
         file("${projectDir}/bin/write_aggregate_record.py", checkIfExists: true),
     )
+    genes = AGGREGATE_GENE_MODELS(
+        plan.plan,
+        chrom_sizes,
+        file("${projectDir}/../track_file_preparation/resources/bigGenePred.as", checkIfExists: true),
+        file("${projectDir}/bin/aggregate_gene_models.py", checkIfExists: true),
+        file("${projectDir}/bin/write_aggregate_record.py", checkIfExists: true),
+    )
 
-    results = coverage.results.mix(splice.results)
-    versions = plan.versions.mix(coverage.versions).mix(splice.versions)
+    results = coverage.results.mix(splice.results).mix(genes.results)
+    versions = plan.versions.mix(coverage.versions).mix(splice.versions).mix(genes.versions)
     WRITE_AGGREGATION_REPORTS(
         results,
         versions,

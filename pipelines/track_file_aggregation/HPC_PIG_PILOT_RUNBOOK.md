@@ -3,7 +3,24 @@
 This records the direct run-to-tissue aggregation commands for the 200-run
 `GCA_000003025.6` pilot. It assumes run-level preparation has completed and
 that `run_level/track_manifest.tsv` contains complete coverage and
-splice-junction records. Gene-model BigBeds are not aggregated.
+splice-junction records. The aggregation workflow also supports gene-model
+BigBeds when selected; this pilot runbook covers the coverage and splice outputs.
+
+The tissue labels in this pilot are provisional derived groupings. The
+`tissue_tags` column in the companion metadata file was produced from ENA
+sample title/description evidence by a heuristic classifier; it is not a raw
+BioSample field. The manifest-generation step then applies the priority order
+below and assigns the first matching tag to each aggregate:
+
+~~~text
+brain_cns, muscle, liver, kidney, heart, lung_airway,
+blood_immune, gut_intestine, reproductive, embryo_fetus,
+skin_adipose, cell_line_culture
+~~~
+
+Rows with no recognised tag are assigned to `uncharacterized`. These labels
+are suitable for a computational pilot but require biological curation or
+explicit approval before final handover.
 
 ## Create the explicit aggregation manifest
 

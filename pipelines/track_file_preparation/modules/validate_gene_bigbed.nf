@@ -1,7 +1,7 @@
 process VALIDATE_GENE_BIGBED {
     tag { "${meta.gca_accession}:${meta.id}" }
     label 'process_light'
-    container 'https://depot.galaxyproject.org/singularity/python:3.11'
+    container 'https://depot.galaxyproject.org/singularity/ucsc-bigbedinfo:482--h0b57e2e_0'
 
     input:
     tuple val(meta), path(bigbed), path(gtf)
@@ -12,7 +12,8 @@ process VALIDATE_GENE_BIGBED {
 
     script:
     """
-    test -s ${bigbed} || { echo 'Gene-model BigBed validation failed' >&2; exit 1; }
+    bigBedInfo ${bigbed} > ${meta.safe_id}.bigBedInfo.txt
+    grep -q 'itemCount' ${meta.safe_id}.bigBedInfo.txt || { echo 'Gene-model BigBed validation failed' >&2; exit 1; }
     printf 'entity_id\\ttrack_type\\tstatus\\n${meta.id}\\tgene_model\\tcomplete\\n' > ${meta.safe_id}.gene_bigbed_validation.tsv
     """
 

@@ -333,9 +333,9 @@ and tested independently of Nextflow wiring.
 
 - `VALIDATE_GTF`: structured 9-column and relationship validation.
 - `GTF_TO_GENEPRED`: GTF to genePred conversion.
-- `GENEPRED_TO_BED12`: genePred to BED12 conversion.
-- `SORT_GENE_MODELS`: deterministic BED12 sorting and normalization.
-- `BED12_TO_BIGBED`: BigBed creation using `chrom.sizes`.
+- `GENEPRED_TO_BIGGENEPRED`: genePred to bigGenePred BED conversion.
+- `SORT_GENE_MODELS`: deterministic bigGenePred sorting.
+- `BIGGENEPRED_TO_BIGBED`: BigBed creation using the bigGenePred AutoSql schema and `chrom.sizes`.
 - `VALIDATE_GENE_BIGBED`: BigBed readability and model-field validation.
 
 ### Splice-junction modules
