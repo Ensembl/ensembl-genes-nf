@@ -192,7 +192,7 @@ process ALIGN_AND_SORT_BAM {
     def threads = Math.max(1, task.cpus - 3)
     """
     set -o pipefail
-    minimap2 -t ${threads} -ax ${meta.minimap2_preset} --secondary=no ${index} ${reads} \\
+    minimap2 -t ${threads} -ax ${meta.minimap2_preset} --secondary=no --split-prefix=split ${index} ${reads} \\
       | samtools sort -@ 1 -o aligned.sorted.bam -
     cat > alignment.versions.yml <<VERSIONS
 "${task.process}":
