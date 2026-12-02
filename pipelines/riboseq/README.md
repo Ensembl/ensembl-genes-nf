@@ -31,6 +31,26 @@ The regular production alignment now passes `--alignEndsType EndToEnd` when
 `alignment_type` is `EndToEnd`; the diagnostic hold branch always passes
 `--alignEndsType Local` deliberately.
 
+## Storage-bounded production and reruns
+
+The riboseq configuration pins `nf-boost` and enables cleanup of task work
+files after downstream consumers finish. Published outputs use copy mode and
+remain in `--outdir`. Automatic cleanup means Nextflow `-resume` is not
+supported; use the published collapsed alignment inputs for downstream-only
+reruns, or fetch the raw reads again when changing adapter/UMI decisions.
+
+The pipeline publishes extraction reports and structure evidence under
+`<outdir>/getRPF/extract/`, and publishes the exact STAR input once as a
+compressed FASTA under `<outdir>/star_align/input/`. It intentionally does not
+publish a second uncompressed copy of each extraction FASTA.
+
+For a downstream-only rerun, point `--collapsed_read_path` at the previous
+run's `star_align/input` directory and set `--fetch false`. For a trim-change
+rerun, use the original sample sheet and recipe sidecar with `--fetch true
+--force_fetch true`; this reacquires and checksum-verifies the exact ENA FASTQs
+before applying the updated recipe. Use a new `--outdir` and `-work-dir` for
+each attempt so outputs from different trim decisions remain distinguishable.
+
 ## Quick Start
 
 ```bash
@@ -61,10 +81,8 @@ python3 pipelines/riboseq/bin/make_riboseq_run_config.py \
   --outdir "$OUT" \
   --output "$OUT/pipeline_info/run_context.config"
 
-export NXF_VER=26.04.6
 nextflow run pipelines/riboseq/main.nf \
   -profile slurm \
-  -resume \
   -work-dir "$WORK" \
   -c "$OUT/pipeline_info/run_context.config" \
   --fetch true \
@@ -74,11 +92,10 @@ nextflow run pipelines/riboseq/main.nf \
   --run_matrix_mode false
 ```
 
-Use the same work directory for retries so Nextflow can reuse completed tasks.
 The input-resolution table is published under
-`$OUT/pipeline_info/input_resolution/`. Published sample outputs are not used
-as pipeline inputs: `-resume` is the mechanism for task reuse, while
-`storeDir` should be reserved for stable reference/cache data.
+`$OUT/pipeline_info/input_resolution/`. Since automatic work cleanup is
+enabled, do not rely on `-resume`; start a new attempt from durable published
+inputs or reacquire raw reads as described above.
 
 ## Reusing organism setup outputs
 
@@ -97,7 +114,6 @@ still be supplied for each run.
 ```bash
 nextflow run pipelines/riboseq/main.nf \
   -profile slurm \
-  -resume \
   -work-dir "$WORK" \
   -c "$OUT/pipeline_info/riboseq_params.config" \
   --sample_sheet "$MANIFEST" \

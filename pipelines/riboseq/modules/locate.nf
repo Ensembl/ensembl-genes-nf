@@ -15,10 +15,10 @@ process LOCATE {
 
     script:
     """
-    # Accept both the historical *_rpfs name and the current getRPF gated
-    # *_rpf_20_40 name. The latter is the normal input for rerunning analysis
-    # on an existing extracted subset with --fetch false.
+    # Accept the published STAR input for downstream-only reruns, plus the
+    # historical *_rpfs and current *_rpf_20_40 names used by older outputs.
     candidates=(
+        "${params.collapsed_read_path}/${run}.collapsed.fa.gz"
         "${params.collapsed_read_path}/${run}_rpf_20_40.collapsed.fa"
         "${params.collapsed_read_path}/${run}_rpf_20_40.collapsed.fa.gz"
         "${params.collapsed_read_path}/${run}_rpfs.collapsed.fa"
@@ -51,9 +51,28 @@ process LOCATE {
     """
 
     stub:
-    def mock_file = params.fetch ? "${run}_needs_processing" : "${run}.collapsed.fa.gz"
-    """
-    touch "${mock_file}"
-    printf 'Run\\tStatus\\tPath\\n%s\\tSTUB\\t\\n' "${run}" > "${run}_input_resolution.tsv"
-    """
+    def mock_candidates = params.collapsed_read_path ? [
+        file("${params.collapsed_read_path}/${run}.collapsed.fa.gz"),
+        file("${params.collapsed_read_path}/${run}_rpf_20_40.collapsed.fa"),
+        file("${params.collapsed_read_path}/${run}_rpf_20_40.collapsed.fa.gz"),
+        file("${params.collapsed_read_path}/${run}_rpfs.collapsed.fa"),
+        file("${params.collapsed_read_path}/${run}_rpfs.collapsed.fa.gz"),
+        file("${params.collapsed_read_path}/${run}_1_rpfs.collapsed.fa.gz")
+    ] : []
+    def mock_found = mock_candidates.find { candidate -> candidate.exists() }
+    if (mock_found) {
+        def mock_link = mock_found.name.endsWith('.gz')
+            ? "ln -s '${mock_found}' '${run}.collapsed.fa.gz'"
+            : "gzip -c '${mock_found}' > '${run}.collapsed.fa.gz'"
+        """
+        ${mock_link}
+        printf 'Run\\tStatus\\tPath\\n%s\\tFOUND\\t%s\\n' "${run}" '${mock_found}' > "${run}_input_resolution.tsv"
+        """
+    } else {
+        def mock_file = params.fetch ? "${run}_needs_processing" : "${run}.collapsed.fa.gz"
+        """
+        touch "${mock_file}"
+        printf 'Run\\tStatus\\tPath\\n%s\\tSTUB\\t\\n' "${run}" > "${run}_input_resolution.tsv"
+        """
+    }
 }

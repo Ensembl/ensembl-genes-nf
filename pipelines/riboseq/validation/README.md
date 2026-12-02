@@ -157,8 +157,7 @@ for config in "${CONFIGS[@]}"; do
     --fasta /path/to/genome.fa \
     --chrom_sizes_file /path/to/chrom.sizes \
     --outdir results/${config} \
-    -profile slurm \
-    -resume
+    -profile slurm
 done
 ```
 
