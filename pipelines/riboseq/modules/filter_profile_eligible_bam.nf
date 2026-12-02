@@ -1,7 +1,7 @@
 process FILTER_PROFILE_ELIGIBLE_BAM {
     tag "${meta.id}"
     label 'process_medium'
-    container "${params.getrpf_container ?: 'ghcr.io/jackcurragh/get-rpf:sha-e9dce4a'}"
+    container "${params.getrpf_container ?: 'ghcr.io/jackcurragh/get-rpf@sha256:8717235daa5e232e30cacaa1cae0938c471c0b24ecb1fd6882ed5743898ad76f'}"
 
     input:
     tuple val(meta), path(bam), path(bai)

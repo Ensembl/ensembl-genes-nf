@@ -3,7 +3,7 @@ process EXTRACT_RPFS {
     label 'process_high'
 
     conda "conda-forge::python=3.10 conda-forge::biopython"
-    container "${params.getrpf_container ?: 'ghcr.io/jackcurragh/get-rpf:sha-e9dce4a'}"
+    container "${params.getrpf_container ?: 'ghcr.io/jackcurragh/get-rpf@sha256:8717235daa5e232e30cacaa1cae0938c471c0b24ecb1fd6882ed5743898ad76f'}"
 
     input:
     tuple val(meta), path(input_file), val(trim_recipe_json)
@@ -102,7 +102,7 @@ PY
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        getRPF: 0.6.0
+        getRPF: 0.6.1
     END_VERSIONS
     """
 }

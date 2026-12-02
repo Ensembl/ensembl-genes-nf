@@ -6,6 +6,11 @@ The final indexed STAR genome and transcriptome BAMs are published under
 `star_align/<genome|transcriptome>/<sample>/` for downstream workflows such as
 `pipelines/translon-analysis`.
 
+The default getRPF runtime is **0.6.1**, pinned to the verified release digest
+`sha256:8717235daa5e232e30cacaa1cae0938c471c0b24ecb1fd6882ed5743898ad76f`.
+The image corresponds to release commit `2f90fb92d6042ac561b02e34608914288577afbb`.
+No `--getrpf_container` override is needed to select this release.
+
 When investigating samples withheld by getRPF, enable the opt-in diagnostic
 branch with `--align_getrpf_holds true`. It exports the original raw reads for
 held samples and aligns them with STAR in `Local` mode so end soft clips can be

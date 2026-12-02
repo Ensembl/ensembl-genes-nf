@@ -3,7 +3,7 @@ process FILTER_RPF_LENGTHS {
     label 'process_light'
 
     conda "conda-forge::python=3.10"
-    container "ghcr.io/jackcurragh/get-rpf:sha-e9dce4a"
+    container "ghcr.io/jackcurragh/get-rpf@sha256:8717235daa5e232e30cacaa1cae0938c471c0b24ecb1fd6882ed5743898ad76f"
 
     input:
     tuple val(meta), path(trimmed_collapsed_fasta)

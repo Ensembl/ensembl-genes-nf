@@ -30,7 +30,7 @@ params {
     getrpf_infer_reads: Integer = 1000000
     getrpf_prepare_for_alignment: Boolean = true
     getrpf_trim_recipes: String = null
-    getrpf_container: String = 'ghcr.io/jackcurragh/get-rpf:sha-e9dce4a'
+    getrpf_container: String = 'ghcr.io/jackcurragh/get-rpf@sha256:8717235daa5e232e30cacaa1cae0938c471c0b24ecb1fd6882ed5743898ad76f'
     align_getrpf_holds: Boolean = false
     traditional_trimmer: String = 'fastp'
     traditional_trim_quality: Integer = 0
