@@ -315,25 +315,12 @@ workflow DATA_ACQUISITION {
         getrpf_hold_reads = channel.empty()
     }
 
-    // Combine generations without allowing a reused output directory to pick
-    // an arbitrary file. A duplicate sample is valid only when the lineage
-    // keys agree; otherwise fail closed before downstream alignment.
-    all_collapsed_reads = collapsed_reads
-        .mix(newly_collapsed_reads)
-        .map { meta, collapsed_file -> tuple(meta.id, meta, collapsed_file) }
-        .groupTuple()
-        .map { id, metas, files ->
-            def lineage = metas.collect { meta ->
-                meta.lineage_id ?: meta.run_id ?: meta.id
-            }.unique()
-            if (lineage.size() != 1) {
-                error "Duplicate or conflicting collapsed reads for ${id}; refusing arbitrary file selection (lineage=${lineage})"
-            }
-            // The channel order is existing generation, then newly processed
-            // generation. Matching lineage permits an explicit newest-wins
-            // choice; conflicting lineage still fails closed.
-            tuple(metas[-1], files[-1])
-        }
+    // Both branches emit at most one canonical collapsed file per sample:
+    // existing reads when fetch is disabled, or newly processed reads when
+    // fetching is enabled. Do not group here: groupTuple waits for the whole
+    // channel to close and prevents QC/alignment from starting until every
+    // EXTRACT_RPFS task has completed.
+    all_collapsed_reads = collapsed_reads.mix(newly_collapsed_reads)
 
     emit:
     samples = all_collapsed_reads
