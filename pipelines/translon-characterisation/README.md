@@ -55,6 +55,38 @@ ORBL/BLS denominator. It preserves one-to-many candidates and emits an
 validation and scoring stage. A descriptive species summary is included, but
 the candidate rows remain authoritative when a summary is ambiguous.
 
+## Optional HLA-presentation axis
+
+HLA presentation is a separate peptide-level axis from ordinary MS
+detectability and from observed immunopeptidomics evidence.  The workflow
+accepts a precomputed per-peptide prediction table and fans it back to the
+attributed `(interval × transcript)` instances.  It records `positive` when
+the table contains at least one predicted strong binder and `null` when a
+complete prediction contains none.  Missing rows or missing peptide sequence
+remain `uninformative` or `unattributable`; they are never converted into
+negative evidence.
+
+The table is JSONL or tab-separated text with one row per `peptide_id` and a
+`binder_count` column (the aliases `n_predHLAbinders`,
+`n_pred_hla_binders`, and `strong_binder_count` are accepted).  The run must
+also declare the predictor, immutable version, allele panel, and binding
+threshold so a prediction is not mistaken for an observed HLA ligand:
+
+```bash
+nextflow run pipelines/translon-characterisation \
+  --intervals intervals.tsv --gencode_gff3 gencode.gff3 \
+  --translation_verdicts translonscorer.tsv --proteome_fasta proteins.fa \
+  --genome_fasta genome.fa --hla_prediction_results hla_predictions.jsonl \
+  --hla_predictor NetMHCpan --hla_predictor_version 4.1 \
+  --hla_allele_panel HLA-I-sample-v1 \
+  --hla_binding_threshold 'rank<=0.5%' -profile local
+```
+
+The prediction table is intentionally an input contract rather than an
+implicit predictor invocation: allele selection and tool licensing are
+experiment-specific.  A prediction supports presentation potential only; it
+does not establish translation, expression, or observed HLA display.
+
 ## Slurm execution
 
 Keep the repository, work directory, temporary files, container cache, references,

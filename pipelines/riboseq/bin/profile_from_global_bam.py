@@ -7,6 +7,7 @@ import re
 import shutil
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
@@ -22,6 +23,29 @@ except ImportError:
 
 
 READ_NAME_RE = re.compile(r"(?:^|[^\w])read_(\d+)(?:$|[^\d])")
+REGION_RE = re.compile(r"^(?P<chrom>[^:]+):(?P<start>\d+)-(?P<end>\d+)$")
+
+
+@dataclass(frozen=True)
+class Region:
+    """0-based, half-open genomic interval."""
+
+    chrom: str
+    start: int
+    end: int
+
+
+def parse_region(value: str) -> Region:
+    match = REGION_RE.match(value.replace(",", ""))
+    if match is None:
+        raise argparse.ArgumentTypeError(
+            f"Region must look like chrom:start-end using 0-based half-open coordinates: {value!r}"
+        )
+    start = int(match.group("start"))
+    end = int(match.group("end"))
+    if end <= start:
+        raise argparse.ArgumentTypeError(f"Region end must be greater than start: {value!r}")
+    return Region(match.group("chrom"), start, end)
 
 
 def require_dependencies():
@@ -125,12 +149,28 @@ def spool_bam_events(
     read_bucket_size: int,
     temp_dir: Path,
     exclude_read_ids: Optional[Set[int]] = None,
+    regions: Optional[List[Region]] = None,
 ) -> BucketEventSpool:
     spool = BucketEventSpool(temp_dir)
     exclude_read_ids = exclude_read_ids or set()
+    seen_region_events = set()
     try:
         with pysam.AlignmentFile(str(bam_path), "rb") as bam:
-            for record in bam.fetch(until_eof=True):
+            if regions:
+                if not bam.has_index():
+                    raise ValueError(
+                        f"Regional BAM profiling requires an index for {bam_path}. "
+                        "Create one with samtools index."
+                    )
+                records = (
+                    record
+                    for region in regions
+                    for record in bam.fetch(region.chrom, region.start, region.end)
+                )
+            else:
+                records = bam.fetch(until_eof=True)
+
+            for record in records:
                 read_id = parse_read_id(record.query_name)
                 if read_id is None:
                     spool.skipped_unparsed += 1
@@ -142,6 +182,11 @@ def spool_bam_events(
                     spool.skipped_unmapped += 1
                     continue
                 chrom, position, strand = event
+                if regions:
+                    event_key = (read_id, chrom, position, strand, record.cigarstring)
+                    if event_key in seen_region_events:
+                        continue
+                    seen_region_events.add(event_key)
                 spool.write(read_id // read_bucket_size, read_id, chrom, position, strand)
     finally:
         spool.close()
@@ -271,6 +316,7 @@ def build_profile(
     output: Path,
     keep_bucket_shards: bool,
     no_final_coalesce: bool,
+    regions: Optional[List[Region]] = None,
 ):
     require_dependencies()
     manifest_path, manifest_data = load_manifest(manifest)
@@ -288,7 +334,13 @@ def build_profile(
         events_dir.mkdir()
         shards_dir.mkdir()
 
-        event_spool = spool_bam_events(bam, read_bucket_size, events_dir, read_tombstones)
+        event_spool = spool_bam_events(
+            bam,
+            read_bucket_size,
+            events_dir,
+            read_tombstones,
+            regions=regions,
+        )
         rows_written = 0
         buckets_loaded = 0
         for read_bucket, event_path in sorted(event_spool.paths.items()):
@@ -331,6 +383,7 @@ def build_profile(
             "loaded_count_buckets": buckets_loaded,
             "bucket_profile_rows": rows_written,
             "final_profile_rows": final_rows,
+            "regions": len(regions or []),
         }
 
 
@@ -362,6 +415,15 @@ def main():
         action="store_true",
         help="Write per-bucket profile shards only; downstream consumers must sum duplicate loci across buckets",
     )
+    parser.add_argument(
+        "--region",
+        type=parse_region,
+        action="append",
+        help=(
+            "Only profile reads overlapping this 0-based half-open interval, e.g. chr1:1000-1200. "
+            "May be provided multiple times. Requires a BAM index."
+        ),
+    )
     args = parser.parse_args()
 
     try:
@@ -371,6 +433,7 @@ def main():
             args.output,
             args.keep_bucket_shards,
             args.no_final_coalesce,
+            regions=args.region,
         )
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)

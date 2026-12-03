@@ -7,10 +7,10 @@ process STAR_ALIGN_UNIQUE_READS {
     tag "unique_reads"
     label 'process_high'
     cpus 16
-    memory '48.GB'
+    memory { 48.GB * task.attempt }
     time '12.h'
-    errorStrategy { task.attempt <= 1 ? 'retry' : 'ignore' }
-    maxRetries 1
+    errorStrategy { task.attempt <= 3 ? 'retry' : 'ignore' }
+    maxRetries 3
 
     conda "bioconda::star=2.7.11a bioconda::samtools=1.19"
     container "oras://community.wave.seqera.io/library/samtools_star:1b5dd3ca5b761fb8"
@@ -80,10 +80,10 @@ process STAR_ALIGN_UNIQUE_READS_PARTITIONED {
     tag "${partition}"
     label 'process_high'
     cpus 16
-    memory '48.GB'
+    memory { 48.GB * task.attempt }
     time '12.h'
-    errorStrategy { task.attempt <= 1 ? 'retry' : 'ignore' }
-    maxRetries 1
+    errorStrategy { task.attempt <= 3 ? 'retry' : 'ignore' }
+    maxRetries 3
 
     conda "bioconda::star=2.7.11a bioconda::samtools=1.19"
     container "oras://community.wave.seqera.io/library/samtools_star:1b5dd3ca5b761fb8"

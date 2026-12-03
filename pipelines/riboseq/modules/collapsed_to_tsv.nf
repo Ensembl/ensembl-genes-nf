@@ -8,7 +8,7 @@ process COLLAPSED_TO_TSV {
     label 'process_low'
     cpus 1
     time '4.h'
-    memory '4.GB'
+    memory { 4.GB * task.attempt }
     errorStrategy { task.attempt <= 3 ? 'retry' : 'ignore' }
     maxRetries 3
 
@@ -61,7 +61,7 @@ process COLLAPSED_TO_TSV_PARTITIONED {
     label 'process_low'
     cpus 1
     time '8.h'
-    memory '4.GB'
+    memory { 4.GB * task.attempt }
     errorStrategy { task.attempt <= 3 ? 'retry' : 'ignore' }
     maxRetries 3
 

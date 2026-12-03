@@ -164,9 +164,16 @@ workflow DATA_ACQUISITION {
                     tuple(meta, fastq, groovy.json.JsonOutput.toJson(recipes[meta.id]))
                 }
 
+            def layout_directory = params.getrpf_seqspec_dir
+                ? channel.value(file(params.getrpf_seqspec_dir, checkIfExists: true))
+                : channel.value([])
+            if (params.getrpf_seqspec_dir && !file(params.getrpf_seqspec_dir).isDirectory()) {
+                error "getrpf_seqspec_dir must be a directory: ${params.getrpf_seqspec_dir}"
+            }
             EXTRACT_RPFS(
                 extraction_inputs,
-                star_index
+                star_index,
+                layout_directory
             )
 
             // getRPF has completed its trimming before this optional

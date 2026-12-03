@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).parents[1] / 'bin' / 'translon_characterise.py'
+HLA_AXIS = Path(__file__).parents[1] / 'bin' / 'hla_presentation_axis.py'
+FANBACK = Path(__file__).parents[1] / 'bin' / 'fanback_peptide_axis.py'
 PHYLOCSF = Path(__file__).parents[1] / 'bin' / 'phylocsf_axis.py'
 MSA_SETUP = Path(__file__).parents[1] / 'bin' / 'setup_maf_reference.py'
 HISTORY = Path(__file__).parents[1] / 'bin' / 'evolutionary_history.py'
@@ -57,6 +59,52 @@ class CharacterisationContractTest(unittest.TestCase):
             subprocess.run([sys.executable, str(SCRIPT), 'axis', '--axis', 'phylocsf', '--input', str(root / 'input.jsonl'), '--output', str(root / 'axis.jsonl')], check=True)
             result = json.loads((root / 'axis.jsonl').read_text())
             self.assertEqual(result['axes']['phylocsf']['state'], 'uninformative')
+
+    def test_hla_axis_preserves_prediction_provenance_and_typed_states(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'peptides.jsonl').write_text('\n'.join([
+                json.dumps({'peptide_id': 'p1', 'sequence': 'MPEPTIDE'}),
+                json.dumps({'peptide_id': 'p2', 'sequence': 'MNULL'}),
+                json.dumps({'peptide_id': 'p3', 'sequence': ''}),
+            ]) + '\n')
+            (root / 'predictions.jsonl').write_text('\n'.join([
+                json.dumps({'peptide_id': 'p1', 'binder_count': 2, 'best_rank': 0.4}),
+                json.dumps({'peptide_id': 'p2', 'binder_count': 0}),
+            ]) + '\n')
+            subprocess.run([
+                sys.executable, str(HLA_AXIS), '--peptides', str(root / 'peptides.jsonl'),
+                '--predictions', str(root / 'predictions.jsonl'), '--output', str(root / 'axis.jsonl'),
+                '--predictor', 'NetMHCpan', '--predictor-version', '4.1',
+                '--allele-panel', 'HLA-I:sample-panel-v1', '--binding-threshold', 'rank<=0.5%',
+            ], check=True)
+            results = {row['peptide_id']: row['hla_presentation']
+                       for row in map(json.loads, (root / 'axis.jsonl').read_text().splitlines())}
+            self.assertEqual(results['p1']['state'], 'positive')
+            self.assertEqual(results['p1']['binder_count'], 2)
+            self.assertEqual(results['p1']['predictor_version'], '4.1')
+            self.assertEqual(results['p2']['state'], 'null')
+            self.assertEqual(results['p3']['state'], 'unattributable')
+
+    def test_hla_axis_fanbacks_to_instance_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'instances.jsonl').write_text(json.dumps({
+                'instance_id': 'i1', 'interval_id': 'orf1',
+                'translation': {'frame': '0'},
+            }) + '\n')
+            (root / 'peptide-axis.jsonl').write_text(json.dumps({
+                'peptide_id': 'orf1|0',
+                'hla_presentation': {'state': 'positive', 'binder_count': 1},
+            }) + '\n')
+            subprocess.run([
+                sys.executable, str(FANBACK), '--instances', str(root / 'instances.jsonl'),
+                '--peptides', str(root / 'peptide-axis.jsonl'), '--axis', 'hla_presentation',
+                '--output', str(root / 'fanback.jsonl'),
+            ], check=True)
+            result = json.loads((root / 'fanback.jsonl').read_text())
+            self.assertEqual(result['instance_id'], 'i1')
+            self.assertEqual(result['axes']['hla_presentation']['binder_count'], 1)
 
     def test_phylocsf_requires_identity_and_matched_null(self):
         with tempfile.TemporaryDirectory() as tmp:

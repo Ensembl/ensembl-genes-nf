@@ -8,10 +8,11 @@ process EXTRACT_RPFS {
     input:
     tuple val(meta), path(input_file), val(trim_recipe_json)
     path star_index
+    path seqspec_dir, stageAs: 'getrpf_layouts'
 
     output:
-    // No reads when getRPF withholds the transform (the read structure could
-    // not be resolved): the sample stops here, but its reports are published.
+    // Preparation retains unresolved reads; strict extraction can withhold
+    // reads while still publishing its structure and extraction reports.
     tuple val(meta), path("*.collapsed.fa"), emit: trimmed_collapsed, optional: true
     tuple val(meta), path("*.seqspec.yaml"), emit: seqspec, optional: true
     tuple val(meta), path("*.extraction_report.json"), emit: report
@@ -26,10 +27,11 @@ process EXTRACT_RPFS {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     def prepare = params.getrpf_prepare_for_alignment ? '--prepare-for-alignment' : ''
-    def structure = (prepare || params.getrpf_method == 'legacy') ? '' : "--infer-structure --infer-reads ${params.getrpf_infer_reads}"
-    // Preparation skips its diagnostic STAR pass; the production BAM is the
-    // sole alignment and supplies clipping evidence downstream.
-    def star_check = prepare ? '' : "--star-index ${star_index} --star-threads ${task.cpus}"
+    def structure = (prepare || params.getrpf_method == 'legacy') ? '' : '--infer-structure'
+    // The index permits a bounded diagnostic sample for unresolved cuts.
+    // The full prepared input still receives one production STAR alignment.
+    def star_check = "--star-index ${star_index} --star-threads ${task.cpus}"
+    def seqspec_arg = seqspec_dir ? "--seqspec-dir ${seqspec_dir}" : ''
     def recipe_encoded = trim_recipe_json && trim_recipe_json != 'null'
         ? trim_recipe_json.getBytes('UTF-8').encodeBase64().toString()
         : ''
@@ -75,7 +77,9 @@ PY
         --output-format json \\
         $star_check \\
         --collapsed-only \\
+        --infer-reads ${params.getrpf_infer_reads} \\
         $prepare \\
+        $seqspec_arg \\
         $recipe_arg \\
         ${structure} \\
         $args

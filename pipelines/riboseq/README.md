@@ -11,6 +11,57 @@ The default getRPF runtime is **0.6.1**, pinned to the verified release digest
 The image corresponds to release commit `2f90fb92d6042ac561b02e34608914288577afbb`.
 No `--getrpf_container` override is needed to select this release.
 
+## Insert preparation for production
+
+Per-sample getRPF preparation retains reads when a complete architecture is
+unresolved and applies independently supported terminal cuts. The
+`--getrpf_infer_reads` budget applies in preparation as well as strict
+structure mode. The staged STAR index permits a bounded diagnostic alignment
+for unresolved cuts; this is separate from the one full production alignment.
+The resulting BAM supplies the biological QC evidence. Samples that require
+local alignment are routed automatically, while fully resolved samples use
+the configured `alignment_type`.
+
+Additional seqspec layout hypotheses can be staged with
+`--getrpf_seqspec_dir /absolute/path/to/layouts`. The bundled layouts remain
+available. The default runtime is the verified getRPF 0.6.1 release, pinned to
+`sha256:8717235daa5e232e30cacaa1cae0938c471c0b24ecb1fd6882ed5743898ad76f`.
+Override it with `--getrpf_container` when needed. Reported per-accession trim recipes use
+the separate `--getrpf_trim_recipes` CSV/TSV option.
+
+Preparation reports distinguish emitted and unmodified reads from unresolved
+structure claims. Profile-eligibility reports count collapsed multiplicities
+on primary mapped records; secondary and supplementary placement counts are
+reported separately. STAR log counts retain their sequence-record meaning,
+and this change does not alter QC thresholds.
+
+### Runtime handoff before launch
+
+The default getRPF 0.6.1 digest corresponds to release commit
+`2f90fb92d6042ac561b02e34608914288577afbb`; its published Linux canary recovered
+500/500 exact inserts and passed final-placement checks. No getRPF override is
+needed to select this release. For future runtime changes, build and smoke-test
+the source on a host with a working Linux-container runtime:
+
+```bash
+GETRPF_SOURCE=/absolute/path/to/get-RPF
+docker build --platform linux/amd64 -t getrpf:production-candidate "$GETRPF_SOURCE"
+docker run --rm getrpf:production-candidate getRPF --version
+docker run --rm getrpf:production-candidate getRPF extract --help
+docker run --rm getrpf:production-candidate STAR --version
+```
+
+Run the per-sample canary against that runtime with known-layout, unresolved
+and recipe-assisted inputs. Confirm that its extraction report accounts for
+every input read, unresolved reads reach the main Local alignment, and
+profile eligibility agrees with the deployed RiboMetric runtime. A successful
+CLI help check alone does not establish those behaviors. Once the normal CI
+image workflow has published the tested source, record its immutable digest
+and pass `--getrpf_container ghcr.io/jackcurragh/get-rpf@sha256:ACTUAL_DIGEST`
+for production. Do not replace the pin with an unverified tag or reuse the old
+digest for new source. Verify RiboMetric's pinned runtime with the same CIGAR
+fixtures before interpreting retained 5′ clips as usable footprints.
+
 When investigating samples withheld by getRPF, enable the opt-in diagnostic
 branch with `--align_getrpf_holds true`. It exports the original raw reads for
 held samples and aligns them with STAR in `Local` mode so end soft clips can be
@@ -32,9 +83,9 @@ nextflow run pipelines/riboseq/main.nf \
   --outdir "$OUT"
 ```
 
-The regular production alignment now passes `--alignEndsType EndToEnd` when
-`alignment_type` is `EndToEnd`; the diagnostic hold branch always passes
-`--alignEndsType Local` deliberately.
+The regular production alignment passes `--alignEndsType EndToEnd` for
+fully resolved samples when `alignment_type` is `EndToEnd`; unresolved
+prepared samples and the diagnostic hold branch use `--alignEndsType Local`.
 
 ## Storage-bounded production and reruns
 

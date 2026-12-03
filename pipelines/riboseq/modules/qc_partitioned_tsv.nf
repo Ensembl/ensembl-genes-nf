@@ -7,9 +7,9 @@ process QC_PARTITIONED_TSV {
     label 'process_low'
     cpus 1
     time '30.m'
-    memory '1.GB'
-    errorStrategy { task.attempt <= 1 ? 'retry' : 'ignore' }
-    maxRetries 1
+    memory { 1.GB * task.attempt }
+    errorStrategy { task.attempt <= 3 ? 'retry' : 'ignore' }
+    maxRetries 3
 
     conda "conda-forge::python=3.11"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -64,7 +64,7 @@ process COLLECT_PARTITION_QC_MANIFEST {
     label 'process_low'
     cpus 1
     time '30.m'
-    memory '1.GB'
+    memory { 1.GB * task.attempt }
 
     conda "conda-forge::python=3.11"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?

@@ -20,7 +20,7 @@ and claim logic. Nextflow only composes files and commodity tools.
 | `INSTANCE_CONTEXT` | reconciled instances | regulatory and expression axis files | transcript-specific, peptide-independent work fans out |
 | `CONSTRAINT_AXES` | reconciled instances + alignment/variation references | MSA, PhyloCSF, ORBL, population, GPN axes | preserves independent evolutionary signals and GPU scheduling |
 | `PEPTIDE_PREPARATION` | reconciled instances | distinct `(interval, frame)` peptide tuples plus fan-back map | deduplicates peptide work without losing transcript parentage |
-| `PEPTIDE_AXES` | distinct peptide tuples | uniqueness, features, structure, detectability axes | peptide work streams once per peptide, not once per isoform |
+| `PEPTIDE_AXES` | distinct peptide tuples | uniqueness, features, structure, detectability, optional HLA-presentation axes | peptide work streams once per peptide, not once per isoform |
 | `OBSERVED_EVIDENCE` | peptide tuples + controlled observations | instrument-tagged admissible detections | performs uniqueness-aware existence interpretation separately |
 | `PRODUCT_CLUSTERING` | collected peptide products/structures | set-level sequence and structural clusters | first intentional global barrier |
 | `ADJUDICATION` | collected attributed instances and clusters | typed instance/interval claims and run manifest | second and final global barrier; enforces the coding wall |
@@ -42,6 +42,14 @@ meta = [ id: run_id, peptide_id: ..., interval_id: ..., frame: ... ]
 
 `SUBSTRATE_TOPOLOGY` may emit a soft `translated-no-compatible-transcript`
 record. It is carried to adjudication, rather than dropped.
+
+The optional `hla_presentation` axis consumes a precomputed, provenance-bound
+prediction table keyed by `peptide_id`.  It is attached after peptide
+deduplication and then fanned back to instances, just like peptide
+uniqueness.  Its predictor, version, allele panel, and strong-binder
+threshold are retained in every positive/null result.  This axis is distinct
+from `detectability` (ordinary MS findability) and `observed_evidence`
+(observed HLA ligands); no cross-axis score is formed.
 
 `EVOLUTIONARY_HISTORY` is intentionally a non-scoring evidence stage. Its flat
 JSONL/TSV input has one row per species candidate and may be keyed by

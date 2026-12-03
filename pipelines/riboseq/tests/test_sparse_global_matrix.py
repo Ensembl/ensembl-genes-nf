@@ -289,3 +289,61 @@ def test_profile_from_global_bam_joins_counts_by_bucket(tmp_path, monkeypatch):
             "count": 7,
         },
     ]
+
+
+def test_profile_from_global_bam_fetches_only_requested_region(tmp_path, monkeypatch):
+    store = make_sparse_store(tmp_path)
+    bam = tmp_path / "global.bam"
+    write_test_bam(bam)
+    pysam.index(str(bam))
+
+    script = load_script("profile_from_global_bam.py")
+    load_calls = []
+    original_load_count_bucket = script.load_count_bucket
+
+    def counting_load_count_bucket(generation_roots, read_bucket):
+        load_calls.append(read_bucket)
+        return original_load_count_bucket(generation_roots, read_bucket)
+
+    monkeypatch.setattr(script, "load_count_bucket", counting_load_count_bucket)
+
+    out = tmp_path / "region_profile.parquet"
+    stats = script.build_profile(
+        bam=bam,
+        manifest=store / "global_matrix_manifest.json",
+        output=out,
+        keep_bucket_shards=False,
+        no_final_coalesce=False,
+        regions=[script.Region("chr1", 9, 11)],
+    )
+
+    assert load_calls == [0]
+    assert stats["bam_events"] == 2
+    assert stats["skipped_unparsed"] == 0
+    assert stats["touched_buckets"] == 1
+    assert stats["loaded_count_buckets"] == 1
+    assert stats["regions"] == 1
+
+    rows = (
+        pl.read_parquet(out)
+        .sort("sample_id", "chrom", "position", "strand")
+        .to_dicts()
+    )
+    assert rows == [
+        {
+            "sample_id": 0,
+            "study_id_int": 0,
+            "chrom": "chr1",
+            "position": 10,
+            "strand": "+",
+            "count": 5,
+        },
+        {
+            "sample_id": 1,
+            "study_id_int": 1,
+            "chrom": "chr1",
+            "position": 10,
+            "strand": "+",
+            "count": 5,
+        },
+    ]
