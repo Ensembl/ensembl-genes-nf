@@ -40,10 +40,9 @@
       "description": "Directory for execution reports and trace files."
     },
     "upload_parallelism": {
-      "type": "integer",
-      "minimum": 1,
+      "type": ["integer", "string"],
       "default": 2,
-      "description": "Maximum number of concurrent FTP uploads."
+      "description": "Maximum number of concurrent FTP uploads; numeric strings are accepted for Nextflow CLI compatibility."
     },
     "remote_dir": { "type": "string", "default": "" },
     "umbrella_study": { "type": "string", "default": "" },
@@ -57,7 +56,7 @@
     "reheader_bams": { "type": ["boolean", "string"], "default": true },
     "reference_fasta": { "type": ["string", "null"], "default": null },
     "reference_assembly_report": { "type": ["string", "null"], "default": null },
-    "poll_interval": { "type": "integer", "minimum": 1, "default": 20 },
-    "poll_max_attempts": { "type": "integer", "minimum": 1, "default": 30 }
+    "poll_interval": { "type": ["integer", "string"], "default": 20, "description": "Polling interval in seconds; numeric strings are accepted for Nextflow CLI compatibility." },
+    "poll_max_attempts": { "type": ["integer", "string"], "default": 30, "description": "Maximum polling attempts; numeric strings are accepted for Nextflow CLI compatibility." }
   }
 }
