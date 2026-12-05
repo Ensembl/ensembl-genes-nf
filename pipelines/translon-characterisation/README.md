@@ -91,12 +91,14 @@ does not establish translation, expression, or observed HLA display.
 
 Keep the repository, work directory, temporary files, container cache, references,
 and results below a shared no-backup root. The `slurm_apptainer` profile submits
-child jobs, while `apptainer_local` runs inside an existing `salloc`; both use
+child jobs, while the runtime-specific local profile runs inside an existing
+`salloc`; both use
 automatic input mounting. The generated config pins the cache location outside
 the work directory.
 
 The setup helper creates this layout idempotently, checks Nextflow/Java and the
-container runtime, and writes an explicit `hpc.config` fragment. It does not
+container runtime, and writes an explicit `hpc.config` fragment for either
+Apptainer or Singularity. It does not
 download or copy large references, and it never submits a job:
 
 ```bash
@@ -118,7 +120,7 @@ you want Nextflow to submit child jobs instead:
 
 ```bash
 nextflow run /hps/nobackup/.../ensembl-genes-nf/pipelines/translon-characterisation \
-  -profile apptainer_local \
+  -profile singularity_local \
   -c /hps/nobackup/.../translon-characterisation/hpc.config \
   -work-dir /hps/nobackup/.../translon-characterisation/work \
   --intervals /hps/nobackup/.../inputs/annotated_orfs.bed \

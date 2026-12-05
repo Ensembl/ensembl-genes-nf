@@ -16,11 +16,12 @@ process MSA_REFERENCE_SETUP {
 
     script:
     """
-    setup_maf_reference.py --manifest ${manifest} --instances ${instances} --genome ${genome} --outdir maf --report maf_reference_report.jsonl
+    command -v ${params.maf_index_executable}
+    setup_maf_reference.py --manifest ${manifest} --instances ${instances} --genome ${genome} --maf-index ${params.maf_index_executable} --outdir maf --report maf_reference_report.jsonl
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         python: \$(python3 --version | sed 's/Python //')
-        mafIndex: \$(mafIndex 2>&1 | head -n1 || echo unknown)
+        mafIndex: \$(${params.maf_index_executable} 2>&1 | head -n1 || echo unknown)
         verification: source-checksum-plus-materialised-sha256
     END_VERSIONS
     """
