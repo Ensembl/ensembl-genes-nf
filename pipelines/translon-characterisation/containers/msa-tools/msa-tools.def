@@ -1,0 +1,23 @@
+Bootstrap: docker
+From: python:3.12.8-slim-bookworm
+
+%labels
+    org.opencontainers.image.source https://github.com/hillerlab/CESAR2.0
+    org.opencontainers.image.revision ef1828c0cb783a1a3c26d5750cdd5682428d2ab3
+
+%post
+    apt-get update
+    apt-get install -y --no-install-recommends ca-certificates git
+    rm -rf /var/lib/apt/lists/*
+    git clone https://github.com/hillerlab/CESAR2.0.git /opt/CESAR2.0
+    git -C /opt/CESAR2.0 checkout ef1828c0cb783a1a3c26d5750cdd5682428d2ab3
+    install -m 0755 /opt/CESAR2.0/tools/mafIndex /usr/local/bin/mafIndex
+    install -m 0755 /opt/CESAR2.0/tools/mafExtract /usr/local/bin/mafExtract
+    install -m 0755 /opt/CESAR2.0/tools/bedSort /usr/local/bin/bedSort
+    rm -rf /opt/CESAR2.0/.git
+
+%environment
+    export PATH=/usr/local/bin:$PATH
+
+%runscript
+    exec "$@"

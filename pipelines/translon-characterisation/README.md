@@ -118,6 +118,18 @@ remain explicit command-line arguments. With `--executor local`, tasks run
 inside the resources already granted by `salloc`. Use `--executor slurm` when
 you want Nextflow to submit child jobs instead:
 
+The MSA setup process requires a container containing Python and the pinned
+CESAR2 `mafIndex`. If no published image is available, build the local SIF
+before the run:
+
+```bash
+singularity build --fakeroot \
+  /hps/nobackup/.../translon-characterisation/models/msa-tools.sif \
+  /hps/nobackup/.../ensembl-genes-nf/pipelines/translon-characterisation/containers/msa-tools/msa-tools.def
+```
+
+Pass that SIF as `--msa_extract_container`.
+
 ```bash
 nextflow run /hps/nobackup/.../ensembl-genes-nf/pipelines/translon-characterisation \
   -profile singularity_local \
