@@ -1,6 +1,9 @@
 process MSA_REFERENCE_SETUP {
     label 'process_medium'
-    container params.msa_extract_container
+    // This setup stage uses the host-side pinned mafIndex binary. Ensembl
+    // compute nodes may not provide fakeroot, so building a combined SIF is
+    // not a prerequisite for downloading and indexing MAF references.
+    container false
     tag 'maf-reference'
     publishDir "${params.outdir}/00_references/maf", mode: 'copy', pattern: '*'
 

@@ -118,17 +118,20 @@ remain explicit command-line arguments. With `--executor local`, tasks run
 inside the resources already granted by `salloc`. Use `--executor slurm` when
 you want Nextflow to submit child jobs instead:
 
-The MSA setup process requires a container containing Python and the pinned
-CESAR2 `mafIndex`. If no published image is available, build the local SIF
-before the run:
+The MSA setup process uses host Python and a pinned CESAR2 `mafIndex` binary.
+Install that binary in the run area before the run:
 
 ```bash
-singularity build --fakeroot \
-  /hps/nobackup/.../translon-characterisation/models/msa-tools.sif \
-  /hps/nobackup/.../ensembl-genes-nf/pipelines/translon-characterisation/containers/msa-tools/msa-tools.def
+mkdir -p /hps/nobackup/.../translon-characterisation/models/bin
+curl -fL \
+  https://raw.githubusercontent.com/hillerlab/CESAR2.0/ef1828c0cb783a1a3c26d5750cdd5682428d2ab3/tools/mafIndex \
+  -o /hps/nobackup/.../translon-characterisation/models/bin/mafIndex
+chmod 0755 /hps/nobackup/.../translon-characterisation/models/bin/mafIndex
+export PATH=/hps/nobackup/.../translon-characterisation/models/bin:$PATH
 ```
 
-Pass that SIF as `--msa_extract_container`.
+The MAF setup process runs outside a container so this binary is available.
+The regional MSA extraction stages remain containerized.
 
 ```bash
 nextflow run /hps/nobackup/.../ensembl-genes-nf/pipelines/translon-characterisation \
