@@ -22,6 +22,8 @@ params {
     run_organism_setup: Boolean = false
     auto_build_indices: Boolean = false
     generate_trackhub: Boolean = false
+    generate_figwig: Boolean = true
+    figwig_pip_spec: String = 'figwig==0.3.2'
     fetch: Boolean = true
     force_fetch: Boolean = false
     exact_ena_fastq: Boolean = false

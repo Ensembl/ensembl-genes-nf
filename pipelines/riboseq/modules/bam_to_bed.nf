@@ -31,10 +31,15 @@ process BAM_TO_BED {
         $args
 
     if [ "${is_stranded}" == "true" ]; then
-        sort -k1,1 -k2,2n ${prefix}.forward.bedgraph > ${prefix}.forward.sorted.bedgraph
-        sort -k1,1 -k2,2n ${prefix}.reverse.bedgraph > ${prefix}.reverse.sorted.bedgraph
+        for bedgraph in ${prefix}.forward.bedgraph ${prefix}.reverse.bedgraph ${prefix}.forward.rl*.bedgraph ${prefix}.reverse.rl*.bedgraph; do
+            [ -f "\${bedgraph}" ] || continue
+            sort -k1,1 -k2,2n "\${bedgraph}" > "\${bedgraph%.bedgraph}.sorted.bedgraph"
+        done
     else
-        sort -k1,1 -k2,2n ${prefix}.bedgraph > ${prefix}.sorted.bedgraph
+        for bedgraph in ${prefix}.bedgraph ${prefix}.rl*.bedgraph; do
+            [ -f "\${bedgraph}" ] || continue
+            sort -k1,1 -k2,2n "\${bedgraph}" > "\${bedgraph%.bedgraph}.sorted.bedgraph"
+        done
     fi
 
     cat <<-END_VERSIONS > versions.yml
@@ -55,9 +60,13 @@ process BAM_TO_BED {
     if [ "${is_stranded}" == "true" ]; then
         touch ${prefix}.forward.sorted.bedgraph
         touch ${prefix}.reverse.sorted.bedgraph
+        touch ${prefix}.forward.rl28.sorted.bedgraph
+        touch ${prefix}.reverse.rl28.sorted.bedgraph
     else
         touch ${prefix}.sorted.bedgraph
+        touch ${prefix}.rl28.sorted.bedgraph
     fi
+    touch ${prefix}.projection_stats.json
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

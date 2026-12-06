@@ -26,3 +26,21 @@ def test_insertions_deletions_and_splices_project_query_offsets():
     assert deletion[10] == 112
     _, _, splice = bam_to_bed.cigar_geometry([(0, 10), (3, 100), (0, 10)], 100, False)
     assert splice[10] == 210
+
+
+def test_output_paths_include_aggregate_and_strand_length_tracks():
+    aggregate, granular = bam_to_bed.output_paths("sample", [28, 30], stranded=True)
+
+    assert aggregate == {
+        "forward": "sample.forward.bedgraph",
+        "reverse": "sample.reverse.bedgraph",
+    }
+    assert granular[("forward", 28)] == "sample.forward.rl28.bedgraph"
+    assert granular[("reverse", 30)] == "sample.reverse.rl30.bedgraph"
+
+
+def test_collapse_coverage_preserves_multiplicity():
+    positions, counts = bam_to_bed.collapse_coverage([5, 2, 5], [3, 4, 2])
+
+    assert positions.tolist() == [2, 5]
+    assert counts.tolist() == [4, 5]

@@ -114,6 +114,16 @@
       "default": false,
       "description": "Enable track hub generation"
     },
+    "generate_figwig": {
+      "type": "boolean",
+      "default": true,
+      "description": "Package granular strand/read-length BigWigs as FigWig files"
+    },
+    "figwig_pip_spec": {
+      "type": "string",
+      "default": "figwig==0.3.2",
+      "description": "PyPI requirement used to install FigWig when it is not already available"
+    },
     "hub_name": {
       "type": "string",
       "default": "riboseq_hub",

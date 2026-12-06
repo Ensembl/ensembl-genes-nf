@@ -6,6 +6,25 @@ The final indexed STAR genome and transcriptome BAMs are published under
 `star_align/<genome|transcriptome>/<sample>/` for downstream workflows such as
 `pipelines/translon-analysis`.
 
+## Granular coverage and FigWig outputs
+
+The unique-riboseq post-processing branch writes one BEDGraph and BigWig for
+each strand and read length, alongside the existing aggregate strand tracks.
+For example, `SRR123.forward.rl28.bw` contains only forward-strand 28-nt
+footprints, while `SRR123.forward.bw` contains the aggregate forward signal.
+Granular BigWigs are published under `bigwigs/`.
+
+When `--generate_figwig true` (the default), granular BigWigs are packaged into
+FigWig containers under `figwigs/`. A FigWig is a multi-track container: it
+keeps each strand/read-length signal as a selectable track rather than summing
+the signals into one coverage vector. One FigWig is produced per QC tier and
+BAM type. The accompanying `.figwig.tsv` metadata records the ENA/SRA run,
+strand, read length, BAM type, QC tier, and the
+expected `<run>_RiboMetric.json`/`.html` report filenames.
+
+Disable packaging with `--generate_figwig false`; the granular BigWigs are
+still produced.
+
 The default getRPF runtime is **0.6.1**, pinned to the verified release digest
 `sha256:8717235daa5e232e30cacaa1cae0938c471c0b24ecb1fd6882ed5743898ad76f`.
 The image corresponds to release commit `2f90fb92d6042ac561b02e34608914288577afbb`.

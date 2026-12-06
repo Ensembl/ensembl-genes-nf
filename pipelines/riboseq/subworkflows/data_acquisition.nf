@@ -56,6 +56,7 @@ workflow DATA_ACQUISITION {
         .map { row ->
             def meta = [
                 id: row.Run,
+                run: row.Run,
                 study_id: row.study_accession ?: 'unknown',  // Used for matrix grouping
                 study_accession: row.study_accession ?: 'unknown',  // Keep for backwards compat
             ]

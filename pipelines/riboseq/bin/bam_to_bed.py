@@ -6,11 +6,10 @@ Optimized version using numpy arrays and buffered writes
 
 import argparse
 import json
-import pysam 
 import numpy as np
 from pathlib import Path
 import logging
-from typing import Dict, Tuple
+from typing import Dict, Iterable, Tuple
 import itertools
 from itertools import groupby
 from operator import itemgetter
@@ -72,41 +71,66 @@ def read_offset_file(offset_file: str) -> Dict[int, int]:
     return offsets
 
 class CoverageAccumulator:
-    '''Efficient coverage accumulator using numpy arrays'''
-    def __init__(self, length: int, stranded: bool = False):
-        self.stranded = stranded
-        if stranded:
-            self.forward = np.zeros(length, dtype=np.int32)
-            self.reverse = np.zeros(length, dtype=np.int32)
-        else:
-            self.combined = np.zeros(length, dtype=np.int32)
-    
-    def add_coverage(self, position: int, count: int, is_reverse: bool = False):
-        '''Add coverage at a specific position'''
-        if self.stranded:
-            if is_reverse:
-                self.reverse[position] += count
-            else:
-                self.forward[position] += count
-        else:
-            self.combined[position] += count
+    '''Sparse per-strand/per-read-length coverage accumulator.
 
-    def get_coverage_chunks(self, chunk_size: int = None):
-        '''Generator yielding non-zero coverage in chunks'''
-        if chunk_size is None:
-            chunk_size = write_buffer  # Use global write_buffer value
-        '''Generator yielding non-zero coverage in chunks'''
-        if self.stranded:
-            for strand, array in [('forward', self.forward), ('reverse', self.reverse)]:
-                nonzero = np.nonzero(array)[0]
-                for chunk_start in range(0, len(nonzero), chunk_size):
-                    chunk_indices = nonzero[chunk_start:chunk_start + chunk_size]
-                    yield strand, chunk_indices, array[chunk_indices]
+    The previous implementation allocated one dense chromosome-sized array
+    per strand.  Allocating another dense array for every read length would
+    make human chromosomes prohibitively expensive, so granular tracks keep
+    only the projected positions and multiplicities observed on the current
+    chromosome.  The positions are collapsed and sorted immediately before
+    they are written.
+    '''
+    def __init__(self, read_lengths: Iterable[int], stranded: bool = False):
+        self.stranded = stranded
+        self.read_lengths = tuple(sorted(read_lengths))
+        self.strands = ('forward', 'reverse') if stranded else ('combined',)
+        keys = [(strand, read_length) for strand in self.strands for read_length in self.read_lengths]
+        self.positions = {key: [] for key in keys}
+        self.counts = {key: [] for key in keys}
+        self.aggregate_positions = {strand: [] for strand in self.strands}
+        self.aggregate_counts = {strand: [] for strand in self.strands}
+
+    def add_coverage(
+        self,
+        position: int,
+        count: int,
+        is_reverse: bool = False,
+        read_length: int = None,
+    ):
+        '''Add one projected site to its aggregate and length-specific tracks.'''
+        strand = 'reverse' if self.stranded and is_reverse else (
+            'forward' if self.stranded else 'combined'
+        )
+        self.aggregate_positions[strand].append(position)
+        self.aggregate_counts[strand].append(count)
+        if read_length is not None:
+            key = (strand, read_length)
+            self.positions[key].append(position)
+            self.counts[key].append(count)
+
+    def coverage(self, strand: str, read_length: int = None):
+        '''Return sorted unique positions and summed counts for one track.'''
+        if read_length is None:
+            positions = self.aggregate_positions[strand]
+            counts = self.aggregate_counts[strand]
         else:
-            nonzero = np.nonzero(self.combined)[0]
-            for chunk_start in range(0, len(nonzero), chunk_size):
-                chunk_indices = nonzero[chunk_start:chunk_start + chunk_size]
-                yield 'combined', chunk_indices, self.combined[chunk_indices]
+            key = (strand, read_length)
+            positions = self.positions[key]
+            counts = self.counts[key]
+        return collapse_coverage(positions, counts)
+
+
+def collapse_coverage(positions, counts):
+    '''Collapse repeated positions while retaining weighted read counts.'''
+    if not positions:
+        return np.array([], dtype=np.int64), np.array([], dtype=np.int64)
+    positions = np.asarray(positions, dtype=np.int64)
+    counts = np.asarray(counts, dtype=np.int64)
+    order = np.argsort(positions, kind='mergesort')
+    positions = positions[order]
+    counts = counts[order]
+    starts = np.r_[0, np.flatnonzero(positions[1:] != positions[:-1]) + 1]
+    return positions[starts], np.add.reduceat(counts, starts)
 
 def process_reads_chunk(chunk_reads, length_offsets: Dict[int, int], accumulator: CoverageAccumulator, stats=None):
     '''Process a chunk of reads efficiently
@@ -149,31 +173,44 @@ def process_reads_chunk(chunk_reads, length_offsets: Dict[int, int], accumulator
 
         # Calculate read count
         stats["projected_reads"] += read_count
-        accumulator.add_coverage(asite, read_count, read.is_reverse)
+        accumulator.add_coverage(asite, read_count, read.is_reverse, aligned_length)
 
 def write_coverage_chunk(chrom: str, indices: np.ndarray, values: np.ndarray, outfile: str):
-    '''Write a chunk of coverage data efficiently'''
+    '''Write sorted non-zero coverage data efficiently.'''
     with open(outfile, 'a') as f:
         for pos, count in zip(indices, values):
             f.write(f"{chrom}\t{pos}\t{pos+1}\t{count}\n")
 
+def output_paths(output_prefix: str, read_lengths: Iterable[int], stranded: bool = False):
+    '''Return aggregate and granular bedgraph paths keyed by strand/length.'''
+    strands = ('forward', 'reverse') if stranded else ('combined',)
+    aggregate = {
+        strand: f"{output_prefix}.{strand}.bedgraph" if stranded else f"{output_prefix}.bedgraph"
+        for strand in strands
+    }
+    granular = {
+        (strand, read_length): (
+            f"{output_prefix}.{strand}.rl{read_length}.bedgraph"
+            if stranded else f"{output_prefix}.rl{read_length}.bedgraph"
+        )
+        for strand in strands
+        for read_length in sorted(read_lengths)
+    }
+    return aggregate, granular
+
+
 def process_bam_file(filepath: str, length_offsets: Dict[int, int], output_prefix: str, stranded: bool = False):
     '''Process BAM file with optimized data structures and I/O'''
+    import pysam
+
     alignments = pysam.AlignmentFile(filepath, "rb")
     
-    # Setup output files
-    if stranded:
-        outfiles = {
-            'forward': f"{output_prefix}.forward.bedgraph",
-            'reverse': f"{output_prefix}.reverse.bedgraph"
-        }
-    else:
-        outfiles = {
-            'combined': f"{output_prefix}.bedgraph"
-        }
-    
-    # Initialize empty files
-    for fname in outfiles.values():
+    read_lengths = sorted(length_offsets)
+    aggregate_outfiles, granular_outfiles = output_paths(output_prefix, read_lengths, stranded)
+
+    # Initialize empty files, including lengths with no projected reads, so
+    # every requested strand x read-length track has a stable filename.
+    for fname in list(aggregate_outfiles.values()) + list(granular_outfiles.values()):
         open(fname, 'w').close()
     
     stats = {}
@@ -185,7 +222,7 @@ def process_bam_file(filepath: str, length_offsets: Dict[int, int], output_prefi
             logger.debug(f"Processing {chrom} (length: {chrom_length})")
             
             # Initialize coverage accumulator
-            accumulator = CoverageAccumulator(chrom_length, stranded)
+            accumulator = CoverageAccumulator(read_lengths, stranded)
             
             # Process reads in chunks
             reads_iterator = alignments.fetch(chrom)
@@ -195,9 +232,19 @@ def process_bam_file(filepath: str, length_offsets: Dict[int, int], output_prefi
                     break
                 process_reads_chunk(chunk, length_offsets, accumulator, stats)
             
-            # Write accumulated coverage
-            for strand, indices, values in accumulator.get_coverage_chunks():
-                write_coverage_chunk(chrom, indices, values, outfiles[strand])
+            # Write aggregate and granular coverage.  Sorting across all
+            # chromosomes is still performed by the Nextflow module.
+            for strand in accumulator.strands:
+                indices, values = accumulator.coverage(strand)
+                write_coverage_chunk(chrom, indices, values, aggregate_outfiles[strand])
+                for read_length in read_lengths:
+                    indices, values = accumulator.coverage(strand, read_length)
+                    write_coverage_chunk(
+                        chrom,
+                        indices,
+                        values,
+                        granular_outfiles[(strand, read_length)],
+                    )
             
             # Clear memory
             del accumulator

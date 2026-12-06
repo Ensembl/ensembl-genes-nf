@@ -11,6 +11,7 @@ include { BAM_TO_BED } from '../modules/bam_to_bed.nf'
 include { MERGE_BEDGRAPHS } from '../modules/merge_bedgraphs.nf'
 include { BEDGRAPH_TO_BIGWIG } from '../modules/bedgraph_to_bigwig.nf'
 include { BEDGRAPH_TO_BIGWIG as BEDGRAPH_TO_BIGWIG_MERGED } from '../modules/bedgraph_to_bigwig.nf'
+include { BIGWIG_TO_FIGWIG } from '../modules/bigwig_to_figwig.nf'
 include { MERGE_UNIQUE_READS } from '../modules/merge_unique_reads.nf'
 
 workflow POST_PROCESSING {
@@ -93,6 +94,44 @@ workflow POST_PROCESSING {
         chrom_sizes
     )
 
+    // Package every granular strand x read-length BigWig as a FigWig track.
+    // The FigWig file is grouped by logical merged-track identity, while each
+    // track retains its run accession and RiboMetric report filenames.
+    granular_bigwigs_for_figwig = BEDGRAPH_TO_BIGWIG.out.bigwig
+        .flatMap { meta, bigwig ->
+            def bw_list = bigwig instanceof List ? bigwig : [bigwig]
+            bw_list
+                .findAll { bw -> bw.name ==~ /.*\.(forward|reverse)\.rl[0-9]+\.bw$/ }
+                .collect { bw ->
+                    def tier = meta.track_tier ?: 'selected'
+                    def bam_type = meta.bam_type ?: 'unknown'
+                    tuple("${tier}\t${bam_type}", meta, bw)
+                }
+        }
+        .groupTuple(by: 0)
+        .map { key, track_metas, bigwigs ->
+            def parts = key.split('\t', -1)
+            def tier = parts[0]
+            def bam_type = parts[1]
+            tuple(
+                [id: "figwig.${tier}.${bam_type}", track_tier: tier, bam_type: bam_type],
+                track_metas,
+                bigwigs
+            )
+        }
+
+    if (params.generate_figwig != false) {
+        BIGWIG_TO_FIGWIG(
+            granular_bigwigs_for_figwig,
+            chrom_sizes
+        )
+        figwigs_out = BIGWIG_TO_FIGWIG.out.figwig
+        figwig_metadata_out = BIGWIG_TO_FIGWIG.out.metadata
+    } else {
+        figwigs_out = channel.empty()
+        figwig_metadata_out = channel.empty()
+    }
+
     // Optional: Collect all collapsed FASTA files and create unique read index
     // Only run if explicitly enabled via params.enable_unique_reads_tracking
     if (params.enable_unique_reads_tracking) {
@@ -145,6 +184,8 @@ workflow POST_PROCESSING {
     projection_stats = BAM_TO_BED.out.projection_stats          // tuple: [ meta, projection_stats.json ]
     merged_bedgraphs = MERGE_BEDGRAPHS.out.bedgraph            // tuple: [ meta, merged_bedgraph ]
     merged_bigwigs = BEDGRAPH_TO_BIGWIG_MERGED.out.bigwig      // tuple: [ meta, merged_bigwig ]
+    figwigs = figwigs_out                                      // tuple: [ meta, figwig ]
+    figwig_metadata = figwig_metadata_out                      // tuple: [ meta, metadata.tsv ]
     unique_reads_fasta = unique_reads_fasta_out                // path: unique_reads.fa (empty if disabled)
     count_matrix = count_matrix_out                            // path: count_matrix.parquet (empty if disabled)
     read_mapping = read_mapping_out                            // path: read_mapping.json (empty if disabled)

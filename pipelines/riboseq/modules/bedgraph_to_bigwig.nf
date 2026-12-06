@@ -46,10 +46,14 @@ process BEDGRAPH_TO_BIGWIG {
     }
 
     stub:
-    // Remove '.sorted.bedgraph' from the input filename to create the prefix
-    def prefix = bedgraph instanceof List ? bedgraph[0].name.replaceFirst(/\.sorted\.bedgraph$/, '') : bedgraph.name.replaceFirst(/\.sorted\.bedgraph$/, '')
+    // Create one stub BigWig for every aggregate and granular bedgraph.
+    def bedgraphs = bedgraph instanceof List ? bedgraph : [bedgraph]
+    def stub_outputs = bedgraphs.collect { bg ->
+        def prefix = bg.name.replaceFirst(/\.sorted\.bedgraph$/, '')
+        "touch ${prefix}.bw"
+    }.join('\n    ')
     """
-    touch ${prefix}.bw
+    ${stub_outputs}
 
     printf '"%s":\\n    bedGraphToBigWig: "469"\\n' "${task.process}" > versions.yml
     """
