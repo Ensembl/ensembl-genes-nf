@@ -51,11 +51,14 @@ process BIGWIG_TO_FIGWIG {
     def bw_args = bw_files.collect { "'${it.name}'" }.join(' ')
     def genome_arg = params.genome_assembly ? "-g '${params.genome_assembly}'" : ''
     def figwig_pip_spec = params.figwig_pip_spec ?: 'figwig==0.3.2'
+    // Keep the here-document delimiter at column zero in the generated shell
+    // script.  A quoted delimiter does not accept leading spaces, and Nextflow
+    // preserves the indentation on this interpolated block.
     """
-    cat > ${metadata_name} <<'EOF_METADATA'
-    ${header}
-    ${rows.join('\n')}
-    EOF_METADATA
+cat > ${metadata_name} <<'EOF_METADATA'
+${header}
+${rows.join('\n')}
+EOF_METADATA
 
     if ! command -v figwig >/dev/null 2>&1; then
         python -m pip install -q --no-cache-dir '${figwig_pip_spec}'
