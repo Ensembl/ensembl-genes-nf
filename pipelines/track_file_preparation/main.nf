@@ -241,5 +241,5 @@ workflow {
         .mix(scallop_genes.versions)
         .mix(splice.versions)
     ASSEMBLE_TRACK_SETS(result_channels, version_channels,
-        file("${workflow.launchDir}/pipelines/track_file_preparation/bin/assemble_track_reports.py", checkIfExists: true))
+        file("${projectDir}/bin/assemble_track_reports.py", checkIfExists: true))
 }
