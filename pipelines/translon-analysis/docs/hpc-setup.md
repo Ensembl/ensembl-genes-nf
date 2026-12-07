@@ -113,8 +113,13 @@ optional but recommended for controlled HPC runs. The custom GHCR images must
 exist and be readable from the cluster before launching.
 
 Start with `--tools ribocode,ribotricer,ribotish` on one sample, then add the
-legacy and cohort-level callers. PRICE is cohort-level and deliberately uses
-more memory; do not use it as the first smoke test.
+legacy and cohort-level callers. PRICE and PRICE2 are cohort-level and
+deliberately use more memory; do not use them as the first smoke test. PRICE2
+is selected with `--tools price2`; it creates MD-tagged BAM copies and fits one
+multi-dataset model across the supplied cohort. Set `--price2_processes` to the
+CPU allocation for the task and keep `--price2_align_ends_type endtoend` for
+the current Ribo-seq alignment contract unless the BAMs were made with STAR
+`--alignEndsType Local`.
 
 For the opt-in sharded RiboCode path, add `--partition_count N`
 `--partition_mode transcriptome` and, for iRibo genomic sharding, also provide

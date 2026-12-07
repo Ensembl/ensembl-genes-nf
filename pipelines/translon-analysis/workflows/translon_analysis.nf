@@ -30,6 +30,7 @@ include { STANDARDISE_CALLER as STANDARDISE_RPBP } from '../modules/standardise/
 include { STANDARDISE_CALLER as STANDARDISE_IRIBO } from '../modules/standardise/standardise_caller.nf'
 include { STANDARDISE_CALLER as STANDARDISE_ORFRATER } from '../modules/standardise/standardise_caller.nf'
 include { STANDARDISE_CALLER as STANDARDISE_PRICE } from '../modules/standardise/standardise_caller.nf'
+include { STANDARDISE_CALLER as STANDARDISE_PRICE2 } from '../modules/standardise/standardise_caller.nf'
 include { STANDARDISE_CALLER as STANDARDISE_RIBORF } from '../modules/standardise/standardise_caller.nf'
 include { STANDARDISE_CALLER as STANDARDISE_RIBOTISH } from '../modules/standardise/standardise_caller.nf'
 include { STANDARDISE_CALLER as STANDARDISE_RIBOTIE } from '../modules/standardise/standardise_caller.nf'
@@ -45,6 +46,8 @@ include { PREPARE_IRIBO_SHARD } from '../modules/preparation/prepare_iribo_shard
 include { MERGE_IRIBO_SHARDS } from '../modules/preparation/merge_iribo_shards.nf'
 include { MAKE_PRICE_CONTIG_MANIFEST; PREPARE_PRICE_CONTIG } from '../modules/preparation/price_contig.nf'
 include { GEDI_PRICE_SHARDED } from '../modules/callers/gedi_price_sharded.nf'
+include { PREPARE_PRICE2_BAMS } from '../modules/preparation/price2_bams.nf'
+include { RUN_PRICE2 } from '../modules/callers/price2.nf'
 
 def tool_selected(selected_tools, name) {
     def tool_groups = [
@@ -53,7 +56,7 @@ def tool_selected(selected_tools, name) {
         periodicity:       ['ribocode', 'ribotricer', 'rpbp'],
         frame_tests:       ['ribocode', 'ribotish'],
         learned_models:    ['orfrater', 'riborf', 'ribotie'],
-        probabilistic:     ['rpbp', 'price'],
+        probabilistic:     ['rpbp', 'price', 'price2'],
         candidate_scoring: ['iribo', 'orfquant']
     ]
     selected_tools.contains(name) ||
@@ -124,6 +127,7 @@ workflow TRANSLON_ANALYSIS {
     run_riborf = tool_selected(selected_tools, 'riborf')
     run_orfrater = tool_selected(selected_tools, 'orfrater')
     run_rpbp = tool_selected(selected_tools, 'rpbp') && !params.skip_fastq_tools
+    run_price2 = tool_selected(selected_tools, 'price2')
     run_ribotie = tool_selected(selected_tools, 'ribotie')
     run_iribo = false
     ribocode_enabled = false
@@ -360,6 +364,28 @@ workflow TRANSLON_ANALYSIS {
             STANDARDISE_PRICE(GEDI_PRICE_SHARDED.out.orfs_tsv, 'price', orf_gtf)
         }
     }
+    if (run_price2) {
+        // PRICE2 is a cohort-level model. In per-sample mode this retains all
+        // run-level BAMs so the group-LASSO model can share evidence across
+        // libraries; in merged mode it receives the declared pooled BAM.
+        PREPARE_PRICE2_BAMS(gn, fasta)
+        price2_rows = PREPARE_PRICE2_BAMS.out.prepared
+            .map { meta, bam, bai -> tuple(meta.id, bam, bai) }
+            .collect()
+            .map { rows ->
+                tuple(
+                    [id: "${params.merge_group ?: 'all'}_price2"],
+                    rows.collect { it[1] },
+                    rows.collect { it[2] }
+                )
+            }
+        price2_inputs = price2_rows
+            .combine(orf_gtf)
+            .combine(fasta)
+            .map { meta, bams, bais, gtf_file, fasta_file -> tuple(meta, bams, bais, gtf_file, fasta_file) }
+        RUN_PRICE2(price2_inputs)
+        STANDARDISE_PRICE2(RUN_PRICE2.out.raw, 'price2', orf_gtf)
+    }
     if (run_riborf) {
         RUN_RIBORF(riborf_inputs)
         STANDARDISE_RIBORF(RUN_RIBORF.out.raw, 'riborf', orf_gtf)
@@ -412,6 +438,10 @@ workflow TRANSLON_ANALYSIS {
     if (run_price) {
         standardized = standardized.mix(STANDARDISE_PRICE.out.standardized)
         beds = beds.mix(STANDARDISE_PRICE.out.bed12)
+    }
+    if (run_price2) {
+        standardized = standardized.mix(STANDARDISE_PRICE2.out.standardized)
+        beds = beds.mix(STANDARDISE_PRICE2.out.bed12)
     }
     if (run_riborf) {
         standardized = standardized.mix(STANDARDISE_RIBORF.out.standardized)

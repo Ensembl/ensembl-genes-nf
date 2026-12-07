@@ -84,7 +84,55 @@ def rows_from_raw(raw, tool, sample):
                        attrs.get("pval", ""), attrs.get("qval", ""), json.dumps(extra)]
         if orfquant_paths:
             return
-    if tool in {"rpbp", "iribo", "price", "riborf", "ribotie"}:
+    if tool in {"rpbp", "iribo", "price", "price2", "riborf", "ribotie"}:
+        if tool == "price2":
+            # PRICE2 writes a cohort-level table with stable metadata columns
+            # followed by one activity column per input Ribo-seq dataset.
+            # genomic_region uses 0-based half-open blocks, matching BED12.
+            for path in candidates("orfs.tsv"):
+                with path.open() as handle:
+                    reader = csv.DictReader(handle, delimiter="\t")
+                    metadata_columns = {
+                        "orf_id", "gene_id", "transcript_id", "locus_id",
+                        "genomic_region", "orf_type",
+                    }
+                    activity_columns = [
+                        name for name in (reader.fieldnames or [])
+                        if name not in metadata_columns
+                    ]
+                    for row in reader:
+                        orf_id = (row.get("orf_id") or "").strip()
+                        location = (row.get("genomic_region") or "").strip()
+                        match = PRICE_LOCATION_RE.match(location)
+                        if not orf_id or not match:
+                            continue
+                        blocks = []
+                        for token in match.group("blocks").split("|"):
+                            try:
+                                left, right = token.split("-", 1)
+                                blocks.append((int(left), int(right)))
+                            except (TypeError, ValueError):
+                                continue
+                        if not blocks:
+                            continue
+                        blocks.sort()
+                        activities = {}
+                        for name in activity_columns:
+                            try:
+                                activities[name] = float(row.get(name) or 0)
+                            except (TypeError, ValueError):
+                                continue
+                        extra = dict(row)
+                        extra["_blocks"] = blocks
+                        extra["_activities"] = activities
+                        score_value = max(activities.values()) if activities else ""
+                        yield [
+                            sample, tool, match.group("chrom"), blocks[0][0],
+                            blocks[-1][1], match.group("strand"), ".",
+                            row.get("transcript_id") or "", orf_id,
+                            score_value, "", "", json.dumps(extra),
+                        ]
+            return
         if tool == "price":
             for path in candidates("*.tsv"):
                 with path.open() as handle:

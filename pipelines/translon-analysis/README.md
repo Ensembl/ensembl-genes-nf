@@ -60,12 +60,20 @@ groups:
 - `periodicity`: RiboCode, Ribotricer, Rp-Bp
 - `frame_tests`: RiboCode, Ribo-TISH
 - `learned_models`: ORF-RATER, RibORF, RiboTIE
-- `probabilistic`: Rp-Bp, PRICE
+- `probabilistic`: Rp-Bp, PRICE, PRICE2
 - `candidate_scoring`: iRibo, ORFquant
 
 The currently wired callers are RiboCode, Ribotricer, ORFquant, Rp-Bp, iRibo,
-ORF-RATER, PRICE, RibORF, Ribo-TISH, and RiboTIE. RiboTaper is not part of
-this workflow.
+ORF-RATER, PRICE, PRICE2, RibORF, Ribo-TISH, and RiboTIE. RiboTaper is not
+part of this workflow.
+
+PRICE2 is a cohort-level external caller. Selecting `--tools price2` derives
+MD-tagged copies of the genome BAMs with `samtools calmd`, then passes all
+run-level BAMs (or the declared merged cohort) to the pinned BioConda PRICE2
+1.2.0 container. The default alignment contract is `endtoend`, matching the
+current Ribo-seq STAR configuration. PRICE2 activity columns are retained as
+native metadata; they are not treated as directly comparable scores from the
+other callers.
 
 The usual alignment contracts are:
 

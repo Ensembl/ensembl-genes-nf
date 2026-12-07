@@ -82,6 +82,11 @@ class StandardiseCallerTest(unittest.TestCase):
         content += "ENST0001_iORF_1\tchr1+:101-130|151-180\tiORF\t0.001\tGENE1\n"
         self.run_standardiser("price", "price.orfs.tsv", content)
 
+    def test_native_price2_table(self):
+        content = "orf_id\tgene_id\ttranscript_id\tlocus_id\tgenomic_region\torf_type\tRUN1\tRUN2\n"
+        content += "ORF1\tGENE1\tTX1\tL1\tchr1+:10-40|50-80\tcORF\t1.5e-02\t2.0e-02\n"
+        self.run_standardiser("price2", "orfs.tsv", content)
+
     def test_native_iribo_csv(self):
         content = "id,chrom,start,end,strand,start_codon,score\n"
         content += "IR1,chr1,10,40,+,CTG,0.9\n"
