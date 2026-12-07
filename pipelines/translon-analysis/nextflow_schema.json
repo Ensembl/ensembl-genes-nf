@@ -28,6 +28,7 @@
     "gedi_reference_id": {"type": "string", "default": "reference", "description": "Reference identifier used in the GEDI index and PRICE run"},
     "proteome_fasta": {"type": "string", "description": "Reference proteome for peptide axes"},
     "tools": {"type": "string", "default": "all", "description": "Comma-separated caller names or method groups: periodicity, frame_tests, learned_models, probabilistic, candidate_scoring, all; price2 is a cohort-level caller"},
+    "translon_analysis_bin": {"type": "string", "description": "Directory containing the translon-analysis helper scripts"},
     "args_ribocode": {"type": "string", "default": ""},
     "args_ribotricer": {"type": "string", "default": ""},
     "args_rpbp": {"type": "string", "default": ""},
