@@ -14,6 +14,7 @@ process VALIDATE_GENE_BIGBED {
     """
     bigBedInfo ${bigbed} > ${meta.safe_id}.bigBedInfo.txt
     grep -q 'itemCount' ${meta.safe_id}.bigBedInfo.txt || { echo 'Gene-model BigBed validation failed' >&2; exit 1; }
+    grep -q 'fieldCount: 12' ${meta.safe_id}.bigBedInfo.txt || { echo 'Gene-model BigBed is not BED12' >&2; exit 1; }
     printf 'entity_id\\ttrack_type\\tstatus\\n${meta.id}\\tgene_model\\tcomplete\\n' > ${meta.safe_id}.gene_bigbed_validation.tsv
     """
 

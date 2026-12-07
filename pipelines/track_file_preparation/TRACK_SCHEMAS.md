@@ -11,12 +11,12 @@ tracks later.
 |---|---|---|---|
 | `coverage_forward` | BigWig | 25 bp bins by default; deepTools `bamCoverage`, CPM-normalized by default, using `--filterRNAstrand forward` | STAR BAM + current BAM index |
 | `coverage_reverse` | BigWig | Same as forward, using `--filterRNAstrand reverse` | STAR BAM + current BAM index |
-| `gene_model` | BigBed | UCSC bigGenePred (BED12+8), sorted by chromosome/start/end, created with `genePredToBigGenePred` then `bedToBigBed -type=bed12+8` | manifest GTF or run-level Scallop GTF |
+| `gene_model` | BigBed | UCSC BED12, sorted by chromosome/start/end, created with `genePredToBed` then `bedToBigBed -type=bed12` | manifest GTF or run-level Scallop GTF |
 | `splice_junction` | BigBed | Nine-column `spliceJunction` AutoSql schema in `resources/splice_junction.as` | STAR `SJ.out.tab` |
 
-The bigGenePred schema is stored in `resources/bigGenePred.as`. It retains the
-BED12 coordinates and adds transcript and gene annotation fields. The gene-model
-path is identical whether its GTF came from the manifest or from Scallop.
+The public gene-model contract is BED12. The gene-model path is identical
+whether its GTF came from the manifest or from Scallop. The richer genePred
+intermediate is not exposed as a handover track.
 
 The splice-junction columns are `chrom`, `chromStart`, `chromEnd`, `name`,
 `score`, `strand`, `unique_reads`, `multi_reads`, and `splice_motif`. STAR
@@ -33,7 +33,7 @@ emits one GTF per run; that GTF then passes through the existing validation and
 GTF-to-BigBed chain.
 
 The Scallop output is not a new public track format. It is the source for the
-same `gene_model` bigGenePred BigBed and the same track-result/provenance schema.
+same `gene_model` BED12 BigBed and the same track-result/provenance schema.
 
 ## Required pre-processing decisions
 

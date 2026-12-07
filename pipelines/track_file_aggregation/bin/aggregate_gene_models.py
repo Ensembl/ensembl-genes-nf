@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Union bigGenePred BED rows with source-scoped model identifiers.
+"""Union BED12 rows with source-scoped model identifiers.
 
 Run-level de novo gene-model tracks can reuse assembler-local gene and
 transcript IDs at unrelated loci.  The source entity therefore forms part of
@@ -63,12 +63,12 @@ def aggregate(
             if not raw:
                 continue
             fields = raw.split("\t")
-            if len(fields) != 20:
-                raise ValueError(f"{source}:{line_number}: expected 20 bigGenePred fields, got {len(fields)}")
+            if len(fields) != 12:
+                raise ValueError(f"{source}:{line_number}: expected 12 BED12 fields, got {len(fields)}")
             transcript_id = fields[3]
-            gene_id = fields[12]
-            if not transcript_id or not gene_id:
-                raise ValueError(f"{source}:{line_number}: stable transcript and gene IDs are required")
+            gene_id = transcript_id
+            if not transcript_id:
+                raise ValueError(f"{source}:{line_number}: transcript/model IDs are required in BED12 name")
             original_raw = raw
             namespaced_transcript, namespaced_gene = _namespace_fields(
                 fields, raw_source_id, transcript_id, gene_id

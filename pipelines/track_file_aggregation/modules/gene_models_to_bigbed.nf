@@ -4,8 +4,7 @@ process GENE_MODELS_TO_BIGBED {
     container 'https://depot.galaxyproject.org/singularity/ucsc-bedtobigbed:482--hdc0a859_0'
 
     input:
-    tuple val(meta), path(biggenepred), path(chrom_sizes)
-    path autosql
+    tuple val(meta), path(bed12), path(chrom_sizes)
 
     output:
     tuple val(meta), path("${meta.safe_id}.bb"), emit: bigbed
@@ -13,7 +12,7 @@ process GENE_MODELS_TO_BIGBED {
 
     script:
     """
-    bedToBigBed -type=bed12+8 -as=${autosql} -tab ${biggenepred} ${chrom_sizes} ${meta.safe_id}.bb
+    bedToBigBed -type=bed12 -tab ${bed12} ${chrom_sizes} ${meta.safe_id}.bb
     printf '\"%s\":\\n    bedToBigBed: 482\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.gene_model_bigbed.versions.yml
     """
 

@@ -12,7 +12,7 @@ process MERGE_GENE_MODELS {
     path aggregator
 
     output:
-    tuple val(meta), path("${meta.safe_id}.bigGenePred.bed"), emit: merged
+    tuple val(meta), path("${meta.safe_id}.bed12"), emit: merged
     path "${meta.safe_id}.gene_model_merge.provenance.tsv", emit: provenance
     path "${meta.report_id ?: meta.safe_id}.gene_model_merge.versions.yml", emit: versions
 
@@ -22,16 +22,17 @@ process MERGE_GENE_MODELS {
     python3 ${aggregator} \\
         --input ${source_beds.join(' ')} \\
         --source-id ${source_ids.join(' ')} \\
-        --output ${meta.safe_id}.bigGenePred.bed \\
+        --output ${meta.safe_id}.bed12 \\
         --provenance ${meta.safe_id}.gene_model_merge.provenance.tsv
-    test -s ${meta.safe_id}.bigGenePred.bed || { echo 'Merged gene-model track is empty' >&2; exit 1; }
+    test -s ${meta.safe_id}.bed12 || { echo 'Merged gene-model track is empty' >&2; exit 1; }
     test -s ${meta.safe_id}.gene_model_merge.provenance.tsv || { echo 'Gene-model merge provenance is empty' >&2; exit 1; }
     printf '\"%s\":\\n    aggregate_gene_models: pipeline\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.gene_model_merge.versions.yml
     """
 
     stub:
     """
-    printf 'chr1\\t0\\t1\\ttranscript1\\t0\\t+\\t0\\t1\\t0\\t1\\t1,\\t0,\\tgene1\\tcmpl\\tcmpl\\t0,\\tmRNA\\tgene1\\tgene1\\tprotein_coding\\n' > ${meta.safe_id}.bigGenePred.bed
+    printf 'chr1\\t0\\t1\\ttranscript1\\t0\\t+\\t0\\t1\\t0\\t1\\t1,\\t0,\\n' > ${meta.safe_id}.bed12
+    printf 'source_entity_id\\toriginal_gene_id\\toriginal_transcript_id\\taggregate_gene_id\\taggregate_transcript_id\\tstructure_sha256\\n' > ${meta.safe_id}.gene_model_merge.provenance.tsv
     printf '\"%s\":\\n    aggregate_gene_models: stub\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.gene_model_merge.versions.yml
     """
 }

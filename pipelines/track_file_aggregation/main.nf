@@ -47,7 +47,6 @@ workflow {
     genes = AGGREGATE_GENE_MODELS(
         plan.plan,
         chrom_sizes,
-        file("${projectDir}/../track_file_preparation/resources/bigGenePred.as", checkIfExists: true),
         file("${projectDir}/bin/aggregate_gene_models.py", checkIfExists: true),
         file("${projectDir}/bin/write_aggregate_record.py", checkIfExists: true),
     )

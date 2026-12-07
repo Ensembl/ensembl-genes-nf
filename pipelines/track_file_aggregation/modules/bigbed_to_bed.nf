@@ -20,7 +20,7 @@ process BIGBED_TO_BED {
     stub:
     """
     if [[ '${meta.track_type}' == 'gene_model' ]]; then
-        printf 'chr1\\t0\\t1\\ttranscript1\\t0\\t+\\t0\\t1\\t0\\t1\\t1,\\t0,\\tgene1\\tcmpl\\tcmpl\\t0,\\tmRNA\\tgene1\\tgene1\\tprotein_coding\\n' > ${meta.safe_source_id}.${meta.track_type}.bed
+        printf 'chr1\\t0\\t1\\ttranscript1\\t0\\t+\\t0\\t1\\t0\\t1\\t1,\\t0,\\n' > ${meta.safe_source_id}.${meta.track_type}.bed
     else
         printf 'chr1\\t0\\t100\\tchr1:1-100:+\\t10\\t+\\t10\\t0\\tGT-AG\\n' > ${meta.safe_source_id}.${meta.track_type}.bed
     fi

@@ -36,9 +36,9 @@ membership manifest records only `aggregation_method`; the handover
 preparation layer must expand that label into the explicit operation, grouping
 key, weighting, scaling and rounding policy in machine-readable provenance.
 
-Gene-model BigBeds are aggregated as a union of their bigGenePred records.
+Gene-model BigBeds are aggregated as a union of their BED12 records.
 Run-level assembler IDs are treated as source-local: the source entity ID is
-prepended to every gene/transcript identifier field before the union is made.
+prepended to the BED12 name field before the union is made.
 Exact duplicate rows from the same source are collapsed, while distinct
 structures are retained. The merge writes a tabular provenance sidecar with
 the original and aggregate identifiers and a structure checksum. This avoids
@@ -67,9 +67,10 @@ reads or recalculate coverage from BAMs. The preparation manifest must contain
 machine-readable JSON in `normalization_parameters` so incompatible bin sizes
 or normalization methods are rejected. Aggregate manifests preserve this
 metadata so sample-level outputs can be consumed by a later tissue-level run.
-For gene models, the source BigBeds must be bigGenePred; the workflow unions
-their rows, verifies stable-ID consistency, and writes an aggregate bigGenePred
-BigBed. `--track-types all` includes coverage, splice junctions, and gene models.
+For gene models, the source BigBeds must be BED12; the workflow namespaces the
+BED12 name field by source entity, unions the rows, and writes an aggregate
+BED12 BigBed. `--track-types all` includes coverage, splice junctions, and gene
+models.
 
 ## Example
 

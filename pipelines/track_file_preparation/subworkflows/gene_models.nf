@@ -1,8 +1,8 @@
 include { VALIDATE_GTF } from '../modules/gtf_validation.nf'
 include { GTF_TO_GENEPRED } from '../modules/gtf_to_genepred.nf'
-include { GENEPRED_TO_BIGGENEPRED } from '../modules/genepred_to_biggenepred.nf'
+include { GENEPRED_TO_BED12 } from '../modules/genepred_to_bed12.nf'
 include { SORT_GENE_MODELS } from '../modules/sort_bed12.nf'
-include { BIGGENEPRED_TO_BIGBED } from '../modules/biggenepred_to_bigbed.nf'
+include { BED12_TO_BIGBED } from '../modules/bed12_to_bigbed.nf'
 include { VALIDATE_GENE_BIGBED } from '../modules/validate_gene_bigbed.nf'
 include { SCALLOP } from '../modules/scallop.nf'
 include { CHECKSUM_TRACK } from '../../../modules/track/checksum_track.nf'
@@ -15,12 +15,9 @@ workflow PREPARE_GENE_MODEL_TRACKS {
     main:
     checked = VALIDATE_GTF(gene_entities, file("${projectDir}/bin/validate_gtf.py"))
     genepred = GTF_TO_GENEPRED(checked.validated)
-    biggenepred = GENEPRED_TO_BIGGENEPRED(genepred.genepred)
-    sorted = SORT_GENE_MODELS(biggenepred.biggenepred)
-    bigbed = BIGGENEPRED_TO_BIGBED(
-        sorted.sorted,
-        file("${projectDir}/resources/bigGenePred.as", checkIfExists: true),
-    )
+    bed12 = GENEPRED_TO_BED12(genepred.genepred)
+    sorted = SORT_GENE_MODELS(bed12.bed12)
+    bigbed = BED12_TO_BIGBED(sorted.sorted)
     validated = VALIDATE_GENE_BIGBED(bigbed.bigbed)
     record_input = validated.validated.map { meta, track, source ->
         tuple(meta + [current_track: 'gene_model', source_path: source.toString()], track)

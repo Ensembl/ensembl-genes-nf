@@ -10,7 +10,6 @@ workflow AGGREGATE_GENE_MODELS {
     take:
     plan_tsv
     chrom_sizes
-    autosql
     aggregator
     record_script
 
@@ -63,7 +62,7 @@ workflow AGGREGATE_GENE_MODELS {
         }
     merged = MERGE_GENE_MODELS(grouped, aggregator)
     sorted = merged.merged.map { meta, bed -> tuple(meta, bed, chrom_sizes) }
-    bigbeds = GENE_MODELS_TO_BIGBED(sorted, autosql)
+    bigbeds = GENE_MODELS_TO_BIGBED(sorted)
     validated = VALIDATE_AGGREGATED_GENE_BIGBED(bigbeds.bigbed)
     output_meta = validated.validated.map { meta, track -> tuple(meta + [current_track: 'gene_model'], track) }
     checksummed = CHECKSUM_TRACK(output_meta)

@@ -31,8 +31,7 @@ class AggregationHelpersTests(unittest.TestCase):
     def gene_model(chrom: str, start: int, transcript: str = "tx1", gene: str = "gene1") -> str:
         fields = [
             chrom, str(start), str(start + 10), transcript, "0", "+", str(start), str(start + 10),
-            "0", "1", "10,", "0,", gene, "cmpl", "cmpl", "0,", "mRNA", gene, gene,
-            "protein_coding",
+            "0", "1", "10,", "0,",
         ]
         return "\t".join(fields) + "\n"
 
@@ -53,8 +52,6 @@ class AggregationHelpersTests(unittest.TestCase):
             rows = [line.split("\t") for line in output.read_text().splitlines()]
             self.assertEqual(len(rows), 2)
             self.assertEqual({row[3] for row in rows}, {"ERR1__tx1", "ERR2__tx1"})
-            self.assertEqual({row[12] for row in rows}, {"ERR1__gene1", "ERR2__gene1"})
-            self.assertEqual({row[17] for row in rows}, {"ERR1__gene1", "ERR2__gene1"})
             self.assertEqual(len(provenance.read_text().splitlines()), 3)
 
     def test_gene_models_require_one_source_id_per_input(self) -> None:
