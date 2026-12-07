@@ -125,8 +125,8 @@ workflow ENA_SUBMIT_WORKFLOW {
         ENA_POLL_PROJECT(
             ch_proj_files.collect(),
             ch_webin_user,
-            Channel.value(params.poll_interval    ?: 20),
-            Channel.value(params.poll_max_attempts ?: 30)
+            Channel.value((params.poll_interval    ?: 20) as int),
+            Channel.value((params.poll_max_attempts ?: 30) as int)
             )
         ch_project_gate = ENA_POLL_PROJECT.out.accessions
     } else {
@@ -372,8 +372,8 @@ workflow ENA_SUBMIT_WORKFLOW {
     ENA_POLL_ANALYSIS(
         ch_analysis_files.collect(),
         ch_webin_user,
-        Channel.value(params.poll_interval    ?: 20),
-        Channel.value(params.poll_max_attempts ?: 30)
+        Channel.value((params.poll_interval    ?: 20) as int),
+        Channel.value((params.poll_max_attempts ?: 30) as int)
         )
 
     ENA_POLL_ANALYSIS.out.accessions.view { f -> "Accessions written to: ${f}" }
