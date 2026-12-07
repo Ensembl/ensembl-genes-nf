@@ -22,10 +22,49 @@ def load(name: str, path: Path):
 
 
 AGGREGATOR = load("aggregate_splice_junctions", ROOT / "bin/aggregate_splice_junctions.py")
+GENE_MODELS = load("aggregate_gene_models", ROOT / "bin/aggregate_gene_models.py")
 VALIDATOR = load("validate_aggregation_inputs", ROOT / "bin/validate_aggregation_inputs.py")
 
 
 class AggregationHelpersTests(unittest.TestCase):
+    @staticmethod
+    def gene_model(chrom: str, start: int, transcript: str = "tx1", gene: str = "gene1") -> str:
+        fields = [
+            chrom, str(start), str(start + 10), transcript, "0", "+", str(start), str(start + 10),
+            "0", "1", "10,", "0,", gene, "cmpl", "cmpl", "0,", "mRNA", gene, gene,
+            "protein_coding",
+        ]
+        return "\t".join(fields) + "\n"
+
+    def test_gene_models_namespace_run_local_ids_and_retain_conflicts(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.bed"
+            second = root / "second.bed"
+            output = root / "aggregate.bed"
+            provenance = root / "provenance.tsv"
+            first.write_text(self.gene_model("chr1", 10))
+            second.write_text(self.gene_model("chr2", 20))
+
+            GENE_MODELS.aggregate(
+                [first, second], output, ["ERR1", "ERR2"], provenance
+            )
+
+            rows = [line.split("\t") for line in output.read_text().splitlines()]
+            self.assertEqual(len(rows), 2)
+            self.assertEqual({row[3] for row in rows}, {"ERR1__tx1", "ERR2__tx1"})
+            self.assertEqual({row[12] for row in rows}, {"ERR1__gene1", "ERR2__gene1"})
+            self.assertEqual({row[17] for row in rows}, {"ERR1__gene1", "ERR2__gene1"})
+            self.assertEqual(len(provenance.read_text().splitlines()), 3)
+
+    def test_gene_models_require_one_source_id_per_input(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.bed"
+            first.write_text(self.gene_model("chr1", 10))
+            with self.assertRaisesRegex(ValueError, "one source ID per input"):
+                GENE_MODELS.aggregate([first], root / "aggregate.bed", [])
+
     def test_sums_support_and_caps_display_score(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -9,7 +9,7 @@ process VALIDATE_SPLICE_BIGBED {
     output:
     tuple val(meta), path(bigbed), emit: validated
     path "${meta.safe_id}.splice_bigbed_validation.tsv", emit: validation
-    path "${meta.safe_id}.splice_bigbed_validation.versions.yml", emit: versions
+    path "${meta.report_id ?: meta.safe_id}.splice_bigbed_validation.versions.yml", emit: versions
 
     script:
     """
@@ -22,7 +22,7 @@ process VALIDATE_SPLICE_BIGBED {
         }
     done
     printf 'entity_id\\ttrack_type\\tstatus\\n${meta.id}\\tsplice_junction\\tcomplete\\n' > ${meta.safe_id}.splice_bigbed_validation.tsv
-    printf '"%s":\\n    bigBedInfo: 482\\n' '${task.process}' > ${meta.safe_id}.splice_bigbed_validation.versions.yml
+    printf '"%s":\\n    bigBedInfo: 482\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.splice_bigbed_validation.versions.yml
     """
 
     stub:
@@ -43,6 +43,6 @@ process VALIDATE_SPLICE_BIGBED {
     )
     AUTOSQL
     printf 'entity_id\\ttrack_type\\tstatus\\n${meta.id}\\tsplice_junction\\tcomplete\\n' > ${meta.safe_id}.splice_bigbed_validation.tsv
-    printf '"%s":\\n    bigBedInfo: stub\\n' '${task.process}' > ${meta.safe_id}.splice_bigbed_validation.versions.yml
+    printf '"%s":\\n    bigBedInfo: stub\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.splice_bigbed_validation.versions.yml
     """
 }

@@ -8,13 +8,13 @@ process BIGBED_TO_BED {
 
     output:
     tuple val(meta), path("${meta.safe_source_id}.${meta.track_type}.bed"), emit: bed
-    path "${meta.safe_source_id}.bigbed_to_bed.versions.yml", emit: versions
+    path "${meta.report_id ?: meta.safe_source_id}.bigbed_to_bed.versions.yml", emit: versions
 
     script:
     """
     bigBedToBed ${bigbed} ${meta.safe_source_id}.${meta.track_type}.bed
     test -s ${meta.safe_source_id}.${meta.track_type}.bed || { echo 'Source BigBed has no rows' >&2; exit 1; }
-    printf '"%s":\\n    bigBedToBed: 482\\n' '${task.process}' > ${meta.safe_source_id}.bigbed_to_bed.versions.yml
+    printf '"%s":\\n    bigBedToBed: 482\\n' '${task.process}' > ${meta.report_id ?: meta.safe_source_id}.bigbed_to_bed.versions.yml
     """
 
     stub:
@@ -24,6 +24,6 @@ process BIGBED_TO_BED {
     else
         printf 'chr1\\t0\\t100\\tchr1:1-100:+\\t10\\t+\\t10\\t0\\tGT-AG\\n' > ${meta.safe_source_id}.${meta.track_type}.bed
     fi
-    printf '"%s":\\n    bigBedToBed: stub\\n' '${task.process}' > ${meta.safe_source_id}.bigbed_to_bed.versions.yml
+    printf '"%s":\\n    bigBedToBed: stub\\n' '${task.process}' > ${meta.report_id ?: meta.safe_source_id}.bigbed_to_bed.versions.yml
     """
 }

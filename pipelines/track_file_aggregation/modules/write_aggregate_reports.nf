@@ -5,8 +5,8 @@ process WRITE_AGGREGATE_REPORTS {
     publishDir "${params.outdir}", mode: 'copy', overwrite: true
 
     input:
-    path result_files
-    path version_files
+    path result_files, stageAs: 'results????/*'
+    path version_files, stageAs: 'versions????/*'
     path plan_file
     path report_script
 
@@ -25,6 +25,7 @@ process WRITE_AGGREGATE_REPORTS {
     stub:
     """
     python3 ${report_script} --result ${result_files.join(' ')} --plan ${plan_file} --output track_manifest.tsv
-    printf '"%s":\\n    aggregate_reports: stub\\n' '${task.process}' > versions.yml
+    cat ${version_files.join(' ')} > versions.yml
+    printf '"%s":\\n    aggregate_reports: stub\\n' '${task.process}' >> versions.yml
     """
 }

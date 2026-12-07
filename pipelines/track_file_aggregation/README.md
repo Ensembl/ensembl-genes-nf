@@ -37,9 +37,12 @@ preparation layer must expand that label into the explicit operation, grouping
 key, weighting, scaling and rounding policy in machine-readable provenance.
 
 Gene-model BigBeds are aggregated as a union of their bigGenePred records.
-Records are deduplicated by stable transcript ID and retain their stable gene
-ID. Conflicting records for the same transcript ID stop the aggregate rather
-than choosing one source arbitrarily.
+Run-level assembler IDs are treated as source-local: the source entity ID is
+prepended to every gene/transcript identifier field before the union is made.
+Exact duplicate rows from the same source are collapsed, while distinct
+structures are retained. The merge writes a tabular provenance sidecar with
+the original and aggregate identifiers and a structure checksum. This avoids
+incorrectly treating the same Scallop ID from different runs as one model.
 
 ## Inputs
 

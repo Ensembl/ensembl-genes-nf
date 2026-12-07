@@ -16,7 +16,7 @@ process INDEX_BAM {
     """
     echo 'Creating missing BAM index for ${meta.gca_accession}:${meta.id}' >&2
     samtools quickcheck -v ${bam}
-    samtools view -H ${bam} | grep -q 'SO:coordinate' || { echo 'BAM is not coordinate sorted' >&2; exit 1; }
+    samtools view -H ${bam} | grep 'SO:coordinate' >/dev/null || { echo 'BAM is not coordinate sorted' >&2; exit 1; }
     samtools index -@ ${task.cpus} ${bam} ${bam}.bai
     test -s ${bam}.bai || { echo 'samtools index produced no BAI' >&2; exit 1; }
     cat <<-END_VERSIONS > ${meta.safe_id}.index.versions.yml

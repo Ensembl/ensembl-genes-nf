@@ -8,17 +8,17 @@ process VALIDATE_AGGREGATED_GENE_BIGBED {
 
     output:
     tuple val(meta), path(bigbed), emit: validated
-    path "${meta.safe_id}.gene_bigbed_validation.versions.yml", emit: versions
+    path "${meta.report_id ?: meta.safe_id}.gene_bigbed_validation.versions.yml", emit: versions
 
     script:
     """
     bigBedInfo ${bigbed} > ${meta.safe_id}.bigBedInfo.txt
     grep -q 'itemCount' ${meta.safe_id}.bigBedInfo.txt || { echo 'Aggregated gene-model BigBed is not readable' >&2; exit 1; }
-    printf '\"%s\":\\n    bigBedInfo: 482\\n' '${task.process}' > ${meta.safe_id}.gene_bigbed_validation.versions.yml
+    printf '\"%s\":\\n    bigBedInfo: 482\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.gene_bigbed_validation.versions.yml
     """
 
     stub:
     """
-    printf '\"%s\":\\n    bigBedInfo: stub\\n' '${task.process}' > ${meta.safe_id}.gene_bigbed_validation.versions.yml
+    printf '\"%s\":\\n    bigBedInfo: stub\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.gene_bigbed_validation.versions.yml
     """
 }

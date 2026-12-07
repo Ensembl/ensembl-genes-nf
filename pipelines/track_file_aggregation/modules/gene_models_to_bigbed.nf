@@ -9,17 +9,17 @@ process GENE_MODELS_TO_BIGBED {
 
     output:
     tuple val(meta), path("${meta.safe_id}.bb"), emit: bigbed
-    path "${meta.safe_id}.gene_model_bigbed.versions.yml", emit: versions
+    path "${meta.report_id ?: meta.safe_id}.gene_model_bigbed.versions.yml", emit: versions
 
     script:
     """
     bedToBigBed -type=bed12+8 -as=${autosql} -tab ${biggenepred} ${chrom_sizes} ${meta.safe_id}.bb
-    printf '\"%s\":\\n    bedToBigBed: 482\\n' '${task.process}' > ${meta.safe_id}.gene_model_bigbed.versions.yml
+    printf '\"%s\":\\n    bedToBigBed: 482\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.gene_model_bigbed.versions.yml
     """
 
     stub:
     """
     printf 'stub\\n' > ${meta.safe_id}.bb
-    printf '\"%s\":\\n    bedToBigBed: stub\\n' '${task.process}' > ${meta.safe_id}.gene_model_bigbed.versions.yml
+    printf '\"%s\":\\n    bedToBigBed: stub\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.gene_model_bigbed.versions.yml
     """
 }

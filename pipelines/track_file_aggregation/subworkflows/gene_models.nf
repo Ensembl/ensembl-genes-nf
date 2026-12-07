@@ -20,6 +20,7 @@ workflow AGGREGATE_GENE_MODELS {
         .map { row ->
             def meta = [
                 id: row.source_entity_id,
+                report_id: java.util.UUID.nameUUIDFromBytes("${row.gca_accession}\t${row.aggregate_id}\t${row.source_entity_id}\t${row.track_type}".getBytes('UTF-8')).toString(),
                 safe_source_id: row.source_entity_id.replaceAll(/[^A-Za-z0-9_.-]/, '_'),
                 source_entity_id: row.source_entity_id,
                 source_entity_type: row.source_entity_type,
@@ -50,6 +51,7 @@ workflow AGGREGATE_GENE_MODELS {
             def source_paths = metas.collect { item -> item.source_path }.unique().sort()
             def group_meta = first + [
                 id: first.aggregate_id,
+                report_id: java.util.UUID.nameUUIDFromBytes("${first.gca_accession}\t${first.aggregate_id}\t${first.track_type}".getBytes('UTF-8')).toString(),
                 current_track: 'gene_model',
                 output_name: "${first.aggregate_id.replaceAll(/[^A-Za-z0-9_.-]/, '_')}.bb",
                 source_count: source_ids.size(),

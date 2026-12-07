@@ -24,6 +24,7 @@ workflow AGGREGATE_SPLICE_TRACKS {
         .map { row ->
             def meta = [
                 id: row.source_entity_id,
+                report_id: java.util.UUID.nameUUIDFromBytes("${row.gca_accession}\t${row.aggregate_id}\t${row.source_entity_id}\t${row.track_type}".getBytes('UTF-8')).toString(),
                 safe_source_id: safe_entity_id(row.source_entity_id),
                 source_entity_id: row.source_entity_id,
                 source_entity_type: row.source_entity_type,
@@ -55,6 +56,7 @@ workflow AGGREGATE_SPLICE_TRACKS {
             def source_paths = metas.collect { source_meta -> source_meta.source_path }.unique().sort()
             def group_meta = first + [
                 id: first.aggregate_id,
+                report_id: java.util.UUID.nameUUIDFromBytes("${first.gca_accession}\t${first.aggregate_id}\t${first.track_type}".getBytes('UTF-8')).toString(),
                 current_track: 'splice_junction',
                 output_name: "${safe_entity_id(first.aggregate_id)}.bb",
                 source_count: source_ids.size(),

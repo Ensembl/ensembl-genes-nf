@@ -19,7 +19,16 @@ FIELDS = [
 
 def read_rows(paths: list[Path]) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
+    candidates: list[Path] = []
+    seen: set[Path] = set()
     for path in paths:
+        expanded = sorted(path.rglob("*.track_result.tsv")) if path.is_dir() else [path]
+        for candidate in expanded:
+            resolved = candidate.resolve()
+            if candidate.is_file() and resolved not in seen:
+                candidates.append(candidate)
+                seen.add(resolved)
+    for path in candidates:
         with path.open(newline="", encoding="utf-8") as handle:
             rows.extend(csv.DictReader(handle, delimiter="\t"))
     return rows

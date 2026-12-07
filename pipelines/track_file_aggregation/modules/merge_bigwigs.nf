@@ -8,19 +8,19 @@ process MERGE_BIGWIGS {
 
     output:
     tuple val(meta), path("${meta.safe_id}.${meta.coverage_strand}.merged.bedGraph"), emit: bedgraph
-    path "${meta.safe_id}.${meta.coverage_strand}.merge.versions.yml", emit: versions
+    path "${meta.report_id ?: meta.safe_id}.${meta.coverage_strand}.merge.versions.yml", emit: versions
 
     script:
     """
     printf '%s\\n' *.bw > bigwig_inputs.txt
     bigWigMerge -inList bigwig_inputs.txt ${meta.safe_id}.${meta.coverage_strand}.merged.bedGraph
     test -s ${meta.safe_id}.${meta.coverage_strand}.merged.bedGraph || { echo 'BigWig merge produced no intervals' >&2; exit 1; }
-    printf '"%s":\\n    bigWigMerge: 482\\n' '${task.process}' > ${meta.safe_id}.${meta.coverage_strand}.merge.versions.yml
+    printf '"%s":\\n    bigWigMerge: 482\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.${meta.coverage_strand}.merge.versions.yml
     """
 
     stub:
     """
     printf 'chr1\\t0\\t100\\t%s\\n' '${meta.source_count}' > ${meta.safe_id}.${meta.coverage_strand}.merged.bedGraph
-    printf '"%s":\\n    bigWigMerge: stub\\n' '${task.process}' > ${meta.safe_id}.${meta.coverage_strand}.merge.versions.yml
+    printf '"%s":\\n    bigWigMerge: stub\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.${meta.coverage_strand}.merge.versions.yml
     """
 }

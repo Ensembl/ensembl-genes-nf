@@ -12,7 +12,7 @@ process WRITE_AGGREGATE_RECORD {
 
     output:
     tuple val(meta), path("${meta.output_name}"), path("${meta.safe_id}.${meta.current_track}.track_result.tsv"), path("${meta.safe_id}.${meta.current_track}.provenance.json"), emit: results
-    path "${meta.safe_id}.${meta.current_track}.record.versions.yml", emit: versions
+    path "${meta.report_id ?: meta.safe_id}.${meta.current_track}.record.versions.yml", emit: versions
 
     script:
     def published_track_path = "${params.outdir}/${meta.gca_accession}/${meta.safe_id}/${meta.current_track}/${meta.output_name}"
@@ -29,7 +29,7 @@ process WRITE_AGGREGATE_RECORD {
         --checksum ${checksum} \
         --result ${meta.safe_id}.${meta.current_track}.track_result.tsv \
         --provenance ${meta.safe_id}.${meta.current_track}.provenance.json
-    printf '"%s":\\n    aggregate_record: pipeline\\n' '${task.process}' > ${meta.safe_id}.${meta.current_track}.record.versions.yml
+    printf '"%s":\\n    aggregate_record: pipeline\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.${meta.current_track}.record.versions.yml
     """
 
     stub:
@@ -48,6 +48,6 @@ process WRITE_AGGREGATE_RECORD {
         --checksum ${meta.safe_id}.${meta.current_track}.sha256 \
         --result ${meta.safe_id}.${meta.current_track}.track_result.tsv \
         --provenance ${meta.safe_id}.${meta.current_track}.provenance.json
-    printf '"%s":\\n    aggregate_record: stub\\n' '${task.process}' > ${meta.safe_id}.${meta.current_track}.record.versions.yml
+    printf '"%s":\\n    aggregate_record: stub\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.${meta.current_track}.record.versions.yml
     """
 }

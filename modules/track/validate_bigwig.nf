@@ -10,7 +10,7 @@ process VALIDATE_BIGWIG {
     tuple val(meta), path(bigwig), emit: validated
     path "${meta.safe_id}.${meta.coverage_strand}.bigwig_validation.tsv", emit: validation
     path "${meta.safe_id}.${meta.coverage_strand}.bigwig_info.txt", emit: info
-    path "${meta.safe_id}.${meta.coverage_strand}.bigwig_validation.versions.yml", emit: versions
+    path "${meta.report_id ?: meta.safe_id}.${meta.coverage_strand}.bigwig_validation.versions.yml", emit: versions
 
     script:
     """
@@ -21,13 +21,13 @@ process VALIDATE_BIGWIG {
         exit 1
     }
     printf 'entity_id\\ttrack_type\\tstatus\\n${meta.id}\\tcoverage_${meta.coverage_strand}\\tcomplete\\n' > ${meta.safe_id}.${meta.coverage_strand}.bigwig_validation.tsv
-    printf '"%s":\\n    bigWig_validation: repository-shell\\n' '${task.process}' > ${meta.safe_id}.${meta.coverage_strand}.bigwig_validation.versions.yml
+    printf '"%s":\\n    bigWig_validation: repository-shell\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.${meta.coverage_strand}.bigwig_validation.versions.yml
     """
 
     stub:
     """
     printf 'entity_id\\ttrack_type\\tstatus\\n${meta.id}\\tcoverage_${meta.coverage_strand}\\tcomplete\\n' > ${meta.safe_id}.${meta.coverage_strand}.bigwig_validation.tsv
     printf 'stub BigWig information\\nversion 482\\n' > ${meta.safe_id}.${meta.coverage_strand}.bigwig_info.txt
-    printf '"%s":\\n    bigWig_validation: stub\\n' '${task.process}' > ${meta.safe_id}.${meta.coverage_strand}.bigwig_validation.versions.yml
+    printf '"%s":\\n    bigWig_validation: stub\\n' '${task.process}' > ${meta.report_id ?: meta.safe_id}.${meta.coverage_strand}.bigwig_validation.versions.yml
     """
 }

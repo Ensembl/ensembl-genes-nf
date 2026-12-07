@@ -14,7 +14,7 @@ process SAMTOOLS_QUICKCHECK {
     """
     echo 'Checking BAM readability and coordinate sort for ${meta.gca_accession}:${meta.id}' >&2
     samtools quickcheck -v ${bam}
-    samtools view -H ${bam} | grep -q 'SO:coordinate' || { echo 'BAM is not coordinate sorted' >&2; exit 1; }
+    samtools view -H ${bam} | grep 'SO:coordinate' >/dev/null || { echo 'BAM is not coordinate sorted' >&2; exit 1; }
     test -s ${bai} || { echo 'BAM index is empty' >&2; exit 1; }
     printf '"%s":\\n    samtools: %s\\n' '${task.process}' "\$(samtools --version | head -n1)" > ${meta.safe_id}.bam_qc.versions.yml
     """
