@@ -26,6 +26,12 @@
       "default": "false",
       "description": "Reuse an existing registry row when its genebuilder matches; accepts true or false"
     },
+    "run_registry_tracking": {
+      "type": "string",
+      "enum": ["true", "false"],
+      "default": "true",
+      "description": "Run registry start and completion status updates; accepts true or false"
+    },
     "outdir": {
       "type": "string",
       "default": "./results",

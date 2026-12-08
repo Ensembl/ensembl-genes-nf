@@ -24,14 +24,21 @@ workflow IMPORT_REFSEQ {
         // val(registry_user), val(registry_password), val(registry_database)
         registry_config_ch
 
+        // value: whether to create and complete registry import-status rows
+        run_registry_tracking
+
     main:
 
-        REGISTRY_TRACKER_START(samples_ch, registry_config_ch)
+        if (run_registry_tracking) {
+            REGISTRY_TRACKER_START(samples_ch, registry_config_ch)
 
-        samples_with_registry_status_ch = REGISTRY_TRACKER_START.out.started
-            .map { meta, import_status_file ->
-                meta + [registry_import_status_id: import_status_file.text.trim()]
-            }
+            samples_with_registry_status_ch = REGISTRY_TRACKER_START.out.started
+                .map { meta, import_status_file ->
+                    meta + [registry_import_status_id: import_status_file.text.trim()]
+                }
+        } else {
+            samples_with_registry_status_ch = samples_ch
+        }
 
         IMPORT_REFSEQ_TO_CORE(samples_with_registry_status_ch, db_config_ch)
 
@@ -83,10 +90,12 @@ workflow IMPORT_REFSEQ {
             import_ready.map { meta, _genome -> meta }
         )
 
-        REGISTRY_TRACKER_COMPLETE(
-            PREPARE_CORE_RENAME.out.csv.map { meta, _core_rename_csv -> meta },
-            registry_config_ch
-        )
+        if (run_registry_tracking) {
+            REGISTRY_TRACKER_COMPLETE(
+                PREPARE_CORE_RENAME.out.csv.map { meta, _core_rename_csv -> meta },
+                registry_config_ch
+            )
+        }
 
         combined_core_rename = COMBINE_CORE_RENAME(
             PREPARE_CORE_RENAME.out.csv.map { _meta, csv -> csv }.collect()
@@ -102,11 +111,15 @@ workflow IMPORT_REFSEQ {
             .mix(GET_METADATA_CORE.out.versions)
             .mix(PREPARE_STATS_INPUT.out.versions)
             .mix(COMBINE_STATS_INPUT.out.versions)
-            .mix(REGISTRY_TRACKER_START.out.versions)
-            .mix(REGISTRY_TRACKER_COMPLETE.out.versions)
             .mix(SET_CORE_GENEBUILD_METADATA.out.versions)
             .mix(PREPARE_CORE_RENAME.out.versions)
             .mix(COMBINE_CORE_RENAME.out.versions)
+
+        if (run_registry_tracking) {
+            versions_ch = versions_ch
+                .mix(REGISTRY_TRACKER_START.out.versions)
+                .mix(REGISTRY_TRACKER_COMPLETE.out.versions)
+        }
 
     emit:
         loaded_refseq = IMPORT_REFSEQ_TO_CORE.out.loaded_refseq
