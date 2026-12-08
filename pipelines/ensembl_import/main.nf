@@ -17,11 +17,16 @@ workflow {
         }
 
     def settings = new groovy.json.JsonSlurper().parse(file(params.server_settings))
+    def runRegistryTracking = params.run_registry_tracking.toString() != 'false'
     def requiredSettings = [
-        'db_host', 'db_port', 'db_user', 'db_password', 'db_read_user',
-        'registry_host', 'registry_port', 'registry_user',
-        'registry_password', 'registry_database'
+        'db_host', 'db_port', 'db_user', 'db_password', 'db_read_user'
     ]
+    if (runRegistryTracking) {
+        requiredSettings += [
+            'registry_host', 'registry_port', 'registry_user',
+            'registry_password', 'registry_database'
+        ]
+    }
     def missingSettings = requiredSettings.findAll { setting -> !settings[setting] }
     if (missingSettings)
         throw new IllegalArgumentException(
@@ -39,8 +44,8 @@ workflow {
             )
         )
 
-    registry_config_ch = channel
-        .value(
+    registry_config_ch = runRegistryTracking
+        ? channel.value(
             tuple(
                 settings.registry_host,
                 settings.registry_port,
@@ -49,10 +54,12 @@ workflow {
                 settings.registry_database
             )
         )
+        : channel.empty()
 
     IMPORT_REFSEQ(
         sample_ch,
         db_config_ch,
-        registry_config_ch
+        registry_config_ch,
+        runRegistryTracking
     )
 }

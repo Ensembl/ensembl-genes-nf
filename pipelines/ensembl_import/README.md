@@ -3,8 +3,8 @@
 This pipeline imports RefSeq assemblies into Ensembl core databases. For each
 assembly it fetches the RefSeq annotation, creates a core database, optionally
 loads RefSeq RepeatMasker features, adds sample gene and static metadata, loads
-taxonomy information from NCBI, updates the registry, and publishes input CSVs
-for downstream processing.
+taxonomy information from NCBI, optionally updates the registry, and publishes
+input CSVs for downstream processing.
 
 ## Requirements
 
@@ -55,8 +55,10 @@ Pass a JSON file with `--server_settings`:
 
 `db_user` is used for database creation and metadata updates. `db_read_user`
 is used by the taxonomy step to read the taxonomy ID from the core database.
-The `registry_*` fields are used by the registry tracker. Registry connection
-details are required; the pipeline has no hardcoded registry fallback values.
+The `registry_*` fields are used by the registry tracker. They are required
+when registry tracking is enabled, which is the default. Set
+`--run_registry_tracking false` to skip registry updates; in that mode only
+the `db_*` fields are required.
 
 ## Running
 
@@ -68,8 +70,23 @@ nextflow run pipelines/ensembl_import/main.nf \
   --server_settings /path/to/server_settings.json \
   --genebuilder automated \
   --skip_start_check false \
+  --run_registry_tracking true \
   --outdir /path/to/results
 ```
+
+Non Genebuilders: to run without registry status updates:
+
+```bash
+nextflow run pipelines/ensembl_import/main.nf \
+  --input_csv /path/to/assemblies.csv \
+  --server_settings /path/to/database_settings.json \
+  --run_registry_tracking false \
+  --outdir /path/to/results
+```
+
+When `--run_registry_tracking false` is set, all registry behavior is
+disabled. The pipeline does not connect to the registry, does not perform the
+start check, and ignores both `--skip_start_check` and `--genebuilder`.
 
 The default executor is Slurm. For a local stub check:
 
@@ -92,7 +109,7 @@ The workflow is structured as:
 ```text
 main.nf
   workflows/import_refseq.nf
-    REGISTRY_TRACKER_START
+    REGISTRY_TRACKER_START (optional)
     subworkflows/import_refseq_to_core.nf
       FETCH_REFSEQ
       LOAD_REFSEQ
@@ -106,7 +123,7 @@ main.nf
       LOAD_TAXONOMY
     SET_CORE_GENEBUILD_METADATA
     PREPARE_CORE_RENAME
-    REGISTRY_TRACKER_COMPLETE
+    REGISTRY_TRACKER_COMPLETE (optional)
     PREPARE_STATS_INPUT
     COMBINE_CORE_RENAME
     COMBINE_STATS_INPUT
@@ -114,9 +131,10 @@ main.nf
 
 Each assembly is processed independently.
 
-1. `REGISTRY_TRACKER_START` checks the registry and records the import as
-   `in_progress`. The pipeline stops if the current GCF already has an
-   import-status record.
+1. When enabled, `REGISTRY_TRACKER_START` checks the registry and records the
+   import as `in_progress`. The pipeline stops if the current GCF already has
+   an import-status record. Set `--run_registry_tracking false` to skip both
+   registry tracker steps.
 2. `FETCH_REFSEQ` downloads and prepares the RefSeq GFF3, FASTA, and assembly
    report files.
 3. `LOAD_REFSEQ` creates the Ensembl core database with `gff_cli.py`.
@@ -137,8 +155,8 @@ Each assembly is processed independently.
     It carries these values forward for the remaining steps.
 11. `PREPARE_CORE_RENAME` creates a per-assembly mapping from the current core
     name to the next core name, using the update month as a `YYYYMM` suffix.
-12. `REGISTRY_TRACKER_COMPLETE` writes the core genebuild version and update
-    date to the registry and marks the import as `completed`.
+12. When enabled, `REGISTRY_TRACKER_COMPLETE` writes the core genebuild version
+    and update date to the registry and marks the import as `completed`.
 13. `PREPARE_STATS_INPUT` writes the per-assembly CSV consumed by the
     statistics pipeline.
 14. `COMBINE_CORE_RENAME` and `COMBINE_STATS_INPUT` combine the per-assembly
@@ -227,11 +245,12 @@ current assembly. The Nextflow pipeline uses `automated` for `genebuilder` by
 default. Direct calls to `registry_tracker.py` must provide
 `--genebuilder NAME`.
 
-By default, an existing import-status record stops the pipeline. Set
-`--skip_start_check true` (or the bare `--skip_start_check` flag) to reuse that
-record, but only when its
-`genebuilder` matches the requested value. Reuse resets the record to
-`in_progress` and updates its start and status-update dates.
+By default, an existing import-status record stops the pipeline. When registry
+tracking is enabled, set `--skip_start_check true` (or the bare
+`--skip_start_check` flag) to reuse that record, but only when its `genebuilder`
+matches the requested value. Reuse resets the record to `in_progress` and
+updates its start and status-update dates. `skip_start_check` and `genebuilder`
+have no effect when registry tracking is disabled.
 
 Static core metakeys are configured in
 [`config/static_metakeys.json`](config/static_metakeys.json). Entries under
@@ -240,9 +259,10 @@ the `refseq` key are inserted into the core `meta` table by
 `INSERT IGNORE`.
 
 ## Next steps
+
 Run the statistics pipeline on the output CSV to generate statistics for handover.
 
-Create a params file with all the analyses you wish to run. 
+Create a params file with all the analyses you wish to run.
 For handover, you want to run all analyses.
 
 ```bash
