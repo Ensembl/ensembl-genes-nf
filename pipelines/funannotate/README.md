@@ -21,7 +21,9 @@ Funannotate process.
 3. Discover CRAMs from the FTP directory, then download each CRAM as a
    separate Slurm task. Downloads run in parallel up to the configured
    `maxForks` limit and completed files in `stage_dir` are reused. Interrupted
-   downloads are kept as `.partial` files and resumed by curl.
+   downloads are kept as `.partial` files and resumed by curl. Each download
+   retries all curl failures, including prematurely closed transfers, up to
+   ten times.
 4. Assemble the local files and downloaded CRAMs into the staged input
    directory, verifying requested SHA-256 checksums where explicit CRAM URLs
    were supplied.
@@ -33,6 +35,8 @@ Funannotate process.
 9. Convert all protein-alignment GTFs into one Funannotate GFF3 file.
 10. Convert the Scallop GTF to transcript FASTA with `gffread` when present.
 11. Run `funannotate predict` using the merged BAM and available evidence.
+12. If `--cleanup_stage true` is set, remove the completed assembly's staging
+    directory after Funannotate exits successfully.
 
 The original staged inputs are retained. Derived files are added to the staged
 directory for the Funannotate task.
@@ -59,8 +63,8 @@ Optional columns are:
 
 `cram_ftp_urls` and all `*_paths` lists are semicolon-separated. CRAM URLs may
 use either `ftp://` or `https://`. Alternatively, `cram_ftp_dir` may contain a
-directory URL; the pipeline then selects only files matching
-`*.Aligned.SortedByCoordinate.out.cram`. CRAM checksums
+directory URL; the pipeline then selects files ending in `.cram` and excludes
+companion `.crai` files. CRAM checksums
 must be in the same order as `cram_ftp_urls` when supplied. Local paths may be
 absolute HPS paths or paths relative to the directory from which Nextflow is
 launched. A gzip-compressed genome FASTA (`.fa.gz`) is decompressed into the
@@ -120,6 +124,32 @@ real commands.
 
 ## Running
 
+### Generating a manifest by lookup
+
+The manifest can be generated from a two-column TSV without manually entering
+the local paths or FTP directories:
+
+```text
+assembly_accession	species
+GCA_000219625.1	Zymoseptoria tritici
+```
+
+Run:
+
+```bash
+python pipelines/funannotate/bin/create_funannotate_manifest.py \
+  --input assemblies.tsv \
+  --output funannotate.tsv
+```
+
+The generator searches recursively under
+`/hps/nobackup/flicek/ensembl/genebuild/lazar` for each GCA directory and
+locates the genome and annotation files below it. It also crawls the FTP
+project directory to find the matching GCA directory and verifies that its
+`alignment/` directory contains CRAM files. Use `--local-root` and
+`--ftp-root` to override the defaults. It stops if an accession is missing or
+has more than one complete local or FTP match.
+
 ### Slurm
 
 Slurm is the default executor. The explicit profile is also available:
@@ -128,11 +158,19 @@ Slurm is the default executor. The explicit profile is also available:
 nextflow run pipelines/funannotate/main.nf \
   -profile slurm \
   --input_manifest /path/to/funannotate.tsv \
+  --assembly_accession GCA_000219625.1 \
   --stage_dir /hps/nobackup/flicek/ensembl/genebuild/user/funannotate-stage \
   --outdir /path/to/results \
   --cpus 8 \
+  --cleanup_stage true \
   -resume
 ```
+
+`--assembly_accession` selects one row from a multi-assembly manifest. Use it
+to process one GCA at a time. `--cleanup_stage true` deletes only
+`${stage_dir}/${safe_cohort_id}` after the corresponding Funannotate process
+has succeeded; the published Funannotate output is retained. Cleanup is
+disabled by default.
 
 The pipeline supplies only the Funannotate arguments listed in the workflow
 description: input genome, output directory, species, merged RNA-seq BAM,
@@ -164,5 +202,5 @@ Results are published under:
 The main output is the Funannotate prediction directory, including the
 resulting GFF3 annotation and Funannotate logs. Each process produces a
 `versions.yml` file for tool-version tracking. FTP inputs and checksums are
-retained under the configured `stage_dir`. The local source files are not
-modified.
+retained under the configured `stage_dir` unless `--cleanup_stage true` is
+used. The local source files are not modified.

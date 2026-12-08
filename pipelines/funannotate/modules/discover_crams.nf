@@ -13,7 +13,7 @@ process DISCOVER_CRAMS {
     script:
     """
     curl -fL --retry 10 --retry-connrefused --retry-delay 30 --connect-timeout 60 -- '${cram_dir}' \\
-        | sed -n 's/.*href="\\([^"]*\\.Aligned\\.SortedByCoordinate\\.out\\.cram\\)".*/\\1/p' \\
+        | sed -n 's/.*href="\\([^"]*\\.cram\\)".*/\\1/p' \\
         | sort > cram_names.txt
     [ -s cram_names.txt ]
     awk -v dir='${cram_dir}' '{ printf "%d\\t%s%s\\n", NR, dir, \$0 }' cram_names.txt > cram_urls.tsv

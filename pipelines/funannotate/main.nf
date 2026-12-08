@@ -14,6 +14,20 @@ def safe_id(value: String) {
     value.replaceAll(/[^A-Za-z0-9_.-]/, '_')
 }
 
+def parse_boolean(value, String field) {
+    if (value instanceof Boolean) {
+        return value
+    }
+    def normalized = value?.toString()?.trim()?.toLowerCase()
+    if (normalized == 'true') {
+        return true
+    }
+    if (normalized == 'false') {
+        return false
+    }
+    error("${field} must be true or false")
+}
+
 def require_remote_url(value: String, field: String, row: Integer) {
     if (!value?.trim()) {
         error("Manifest row ${row} requires ${field}")
@@ -112,12 +126,20 @@ def parse_manifest(manifest_file) {
 
 workflow {
     validateParameters()
+    def cleanup_stage = parse_boolean(params.cleanup_stage, 'cleanup_stage')
     def records = parse_manifest(file(params.input_manifest, checkIfExists: true))
+    if (params.assembly_accession) {
+        records = records.findAll { record -> record.assembly_accession == params.assembly_accession }
+        if (!records) {
+            error("No manifest row found for assembly_accession: ${params.assembly_accession}")
+        }
+    }
     def cpus = params.cpus.toString().toInteger()
     source = channel.fromList(records)
     RUN_FUNANNOTATE_PIPELINE(
-        source.map { record -> tuple(record, record.local_files) },
+        source.map { record -> tuple(record, record.local_files.flatten()) },
         params.stage_dir,
         cpus,
+        cleanup_stage,
     )
 }

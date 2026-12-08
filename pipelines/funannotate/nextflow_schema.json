@@ -8,6 +8,18 @@
             "type": "string",
             "description": "Persistent directory for FTP inputs and staged BAMs"
         },
+        "assembly_accession": {
+            "type": ["string", "null"],
+            "description": "Run only the manifest row for this assembly accession"
+        },
+        "cleanup_stage": {
+            "oneOf": [
+                { "type": "boolean" },
+                { "type": "string", "enum": ["true", "false"] }
+            ],
+            "default": false,
+            "description": "Remove the completed assembly staging directory after Funannotate succeeds"
+        },
         "outdir": { "type": "string", "default": "./results" },
         "tracedir": { "type": "string" },
         "cpus": {

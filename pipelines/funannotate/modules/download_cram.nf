@@ -21,7 +21,28 @@ process DOWNLOAD_CRAM {
     if [ -s '${persistent}' ]; then
         cp -p '${persistent}' '${cram_name}'
     else
-        curl -fL --retry 10 --retry-connrefused --retry-delay 30 --connect-timeout 60 -C - -o '${partial}' -- '${cram_url}'
+        download_complete=false
+        attempt=1
+        while [ "\$attempt" -le 10 ]; do
+            echo "Downloading ${cram_name}, attempt \$attempt of 10" >&2
+            if [ -s '${partial}' ]; then
+                curl -fL --connect-timeout 60 -C - -o '${partial}' -- '${cram_url}' && download_complete=true
+            else
+                curl -fL --connect-timeout 60 -o '${partial}' -- '${cram_url}' && download_complete=true
+            fi
+            if [ "\$download_complete" = true ]; then
+                break
+            fi
+            if [ "\$attempt" -lt 10 ]; then
+                echo "Download failed; retrying in 30 seconds" >&2
+                sleep 30
+            fi
+            attempt=\$((attempt + 1))
+        done
+        if [ "\$download_complete" != true ]; then
+            echo "Failed to download ${cram_url} after 10 attempts" >&2
+            exit 1
+        fi
         mv '${partial}' '${persistent}'
         cp -p '${persistent}' '${cram_name}'
     fi
