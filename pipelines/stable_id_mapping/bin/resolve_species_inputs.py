@@ -316,16 +316,42 @@ def insert_mapping_session(
     return mapping_session_id
 
 
-def resolve_ftp_paths(binomial_name: str, gca_chain: str, gca_version: int) -> tuple[Path, Path]:
-    formatted_name = binomial_name.replace(" ", "_")
-    assembly_dir = FTP_ROOT / formatted_name / f"{gca_chain}.{gca_version}"
+def accession_ftp_dir(gca_chain: str, gca_version: int) -> Path:
+    match = re.fullmatch(r"GCA_(\d{3})(\d{3})(\d{3})", gca_chain)
+    if not match:
+        raise ValueError(f"Unsupported GCA accession chain: {gca_chain}")
+
+    return (
+        FTP_ROOT
+        / "GCA"
+        / match.group(1)
+        / match.group(2)
+        / match.group(3)
+        / str(gca_version)
+    )
+
+
+def resolve_ftp_paths(
+    binomial_name: str,
+    gca_chain: str,
+    gca_version: int,
+) -> tuple[Path, Path]:
+    assembly_dir = accession_ftp_dir(gca_chain, gca_version)
+
     genome_fasta = assembly_dir / "genome" / "unmasked.fa.gz"
 
-    geneset_root = assembly_dir / "ensembl" / "geneset"
-    if not geneset_root.is_dir():
-        raise FileNotFoundError(f"No geneset directory found: {geneset_root}")
-    latest_date_dir = sorted(geneset_root.iterdir())[-1]
-    geneset_gff = latest_date_dir / "genes.gff3.gz"
+    ensembl_root = assembly_dir / "ensembl"
+    date_dirs = sorted(
+        path for path in ensembl_root.iterdir()
+        if path.is_dir() and (path / "geneset").is_dir()
+    )
+
+    if not date_dirs:
+        raise FileNotFoundError(
+            f"No dated geneset directory found under: {ensembl_root}"
+        )
+
+    geneset_gff = date_dirs[-1] / "geneset" / "genes.gff3.gz"
 
     for path in (genome_fasta, geneset_gff):
         if not path.exists():
